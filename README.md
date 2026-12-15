@@ -1,12 +1,31 @@
-# Gym log
+# FORM
 
-A simple gym and food log that installs on a phone home screen and works offline.
+A private, offline training and food log, built as a Progressive Web App. Plain HTML, CSS and JavaScript with no build step, no external scripts, fonts or images, and no network requests other than loading its own files.
 
-- Log sets, reps and weight; see last session and a suggested weight for today
-- Rest timer, strength chart per exercise, workout history
-- Daily calories and protein with quick-add meals
-- Editable 3-day plan (A, B, C in rotation)
+## Install on iPhone
+1. Open the site in **Safari**.
+2. Tap **Share**, then **Add to Home Screen**, then **Add**.
+3. Open FORM from the Home Screen. After the first load it works offline.
 
-All data stays in the phone's browser. Use Plan → Backup to copy it out.
+## Run locally
+```
+python3 -m http.server 8000
+```
+Then open http://localhost:8000. A service worker needs `http://localhost` or HTTPS.
 
-**Install on iPhone:** open the site in Safari, tap Share, then "Add to Home Screen".
+## Where data lives
+Everything is stored on the device in IndexedDB (`form-db`), with a localStorage fallback if IndexedDB is unavailable. Nothing is sent anywhere. Clearing Safari website data or deleting the Home Screen app erases it, so use **Settings → Export backup** now and then. Backups are versioned JSON (`format: "form-backup"`, `version: 1`), are validated before restoring, and replace current data only after you confirm.
+
+Data saved by the earlier version of this app (`gymlog-v1` in localStorage) is imported once on first launch. Pounds are converted to kilograms, and the old data is left in place.
+
+## Files
+- `index.html`: the app shell
+- `css/app.css`: the design system, light and dark
+- `js/icons.js`: exercise glyphs
+- `js/defaults.js`: app name, exercise library, A/B/C plan, food estimates, default settings
+- `js/store.js`: storage, migration, progression and nutrition logic
+- `js/ui.js`: screens, sheets, rest timer and charts
+- `sw.js`: offline cache. Bump `CACHE` on every deploy.
+- `fonts/anton.woff2`: Anton display face (SIL Open Font License, see `fonts/OFL.txt`)
+
+Food values are rough estimates, and calorie and protein targets are editable starting points rather than medical advice.
