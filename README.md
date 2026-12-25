@@ -28,4 +28,6 @@ Data saved by the earlier version of this app (`gymlog-v1` in localStorage) is i
 - `sw.js`: offline cache. Bump `CACHE` on every deploy.
 - `fonts/anton.woff2`: Anton display face (SIL Open Font License, see `fonts/OFL.txt`)
 
+The plate drawing assumes a 20 kg bar with standard kg plates, or a 45 lb bar when units are pounds.
+
 Food values are rough estimates, and calorie and protein targets are editable starting points rather than medical advice.

@@ -149,7 +149,8 @@ async function doFinish(){
  if(S.sessions.some(x=>x.id===s.id)){S.active=null;await kv('active',null);return S.sessions.find(x=>x.id===s.id)} // idempotent
  if(s.pausedAt){s.pausedMs+=Date.now()-s.pausedAt;s.pausedAt=null}
  s.finishedAt=Date.now();
- s.items.forEach(it=>{it.sets=it.sets.filter(x=>x.done)});
+ delete s.cur;delete s.sel; // screen position only, not history
+ s.items.forEach(it=>{delete it.nb;it.sets=it.sets.filter(x=>x.done);it.sets.forEach(x=>{delete x.seen})});
  // records + recommendations, computed against history before this session
  s.prs=[];s.recs=[];
  for(const it of s.items){
