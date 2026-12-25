@@ -331,3 +331,5 @@ body.has-timer #toast{bottom:calc(var(--tabh) + env(safe-area-inset-bottom) + 13
 }
 @media (hover:hover){.btn:hover,.chip:hover{border-color:var(--ink)}.btn.hot:hover{border-color:var(--hot);filter:brightness(.96)}.btnrow:hover,.exrow:hover,.food-row:hover,.rail-b:hover{background:var(--surface2)}.tabs a:hover{color:var(--ink)}}
 @media (min-width:1024px) and (max-width:1180px){.dots{gap:4px}.dots i{width:23px;height:23px;font-size:11px}}
+/* the 3D view */
+.see3d{width:100%;margin:2px 0 14px}#three{position:fixed;inset:0;z-index:120;background:var(--bg);display:flex;flex-direction:column;padding:env(safe-area-inset-top) env(safe-area-inset-right) 0 env(safe-area-inset-left)}.three-hd{padding:8px 14px}.three-hd .btn{min-height:44px}.three-msg{text-align:center;padding:30px 18px}#three iframe{flex:1;width:100%;border:0;background:var(--bg)}
