@@ -10,7 +10,7 @@
 <link rel="stylesheet" href="style.css">
 </head>
 <body data-mode="work">
-<header><p class="tag">FORM 3D test · version 2</p><h1>Back squat</h1><div id="views" role="group" aria-label="Camera"><button type="button" data-v="0">Front</button><button type="button" data-v="1.571">Side</button><button type="button" data-v="3.1416">Back</button></div></header>
+<header><p class="tag">FORM 3D test · version 3</p><h1>Back squat</h1><div id="views" role="group" aria-label="Camera"><button type="button" data-v="0">Front</button><button type="button" data-v="1.571">Side</button><button type="button" data-v="3.1416">Back</button></div></header>
 <main>
  <section class="see" aria-label="3D view">
   <div id="stage">
@@ -23,19 +23,18 @@
   <div class="ctl">
    <button type="button" id="play" class="pri">Play</button>
    <input id="scrub" type="range" min="0" max="999" value="0" aria-label="Position in the rep">
-   <div id="speed" class="seg" role="group" aria-label="Speed"><button type="button" data-v="0.4" aria-pressed="false">Slow</button><button type="button" data-v="1" aria-pressed="true">Normal</button></div>
   </div>
  </section>
  <section class="tell" aria-label="Muscles">
   <div id="mode" class="seg wide" role="group" aria-label="Colours"><button type="button" data-v="work" aria-pressed="true">Working muscles</button><button type="button" data-v="all" aria-pressed="false">All muscles</button></div>
-  <div id="info" hidden aria-live="polite"><button type="button" id="close" aria-label="Close">×</button><h2 id="m-name"></h2><p id="m-full" class="fine"></p><p id="m-role"></p><p id="m-text"></p></div>
-  <p class="hint">Drag to turn, pinch to zoom, tap a muscle for its name.</p>
+  <p class="hint">Drag to turn, pinch to zoom, tap a muscle.</p>
   <div id="lists">
-   <h3 data-r="primary">Primary</h3><ul id="l-primary"></ul>
-   <h3 data-r="secondary">Secondary</h3><ul id="l-secondary"></ul>
-   <h3 data-r="stabilizer">Stabilizer</h3><ul id="l-stabilizer"></ul>
+   <section data-r="primary" aria-labelledby="h-primary"><h3 id="h-primary">Primary</h3><ul id="l-primary"></ul></section>
+   <section data-r="secondary" aria-labelledby="h-secondary"><h3 id="h-secondary">Secondary</h3><ul id="l-secondary"></ul></section>
+   <section data-r="stabilizer" aria-labelledby="h-stabilizer"><h3 id="h-stabilizer">Stabilizer</h3><ul id="l-stabilizer"></ul></section>
   </div>
-  <p class="fine">Lower back muscles and the deepest quad also work here. They sit under other muscles, so this test doesn't show them.</p>
+  <div id="info" hidden aria-live="polite"><button type="button" id="close" aria-label="Close">×</button><h2 id="m-name"></h2><p id="m-full" class="fine"></p><p id="m-role"></p><p id="m-text"></p></div>
+  <p class="fine under">The lower back and deepest quad work too, but sit hidden under other muscles.</p>
   <p class="note"><b>Expected roles, not measured activity.</b> The roles, muscle notes and movement haven't been checked by a physio or coach yet, so don't use this test to learn the lift.</p>
   <h3>How it ran on this device</h3>
   <p id="ran" class="fine">Waiting for the 3D view.</p>
