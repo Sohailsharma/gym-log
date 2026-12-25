@@ -102,7 +102,10 @@ function paint(){for(const m of muscles){const r=roleOf(m.base),mat=m.mesh.mater
   else if(r)applyMuscleState(mat,{color:COLOR[r],tint:.9,glow:.05,rim:.04});
   else applyMuscleState(mat,{dim:1,rim:.04})}dirty=true}
 
-function pose(){const f=time/clipLen;mixer.setTime(Math.min(time,clipLen-.0001));root.updateMatrixWorld(true);holdBar();
+// The mixer only writes a bone when the clip's value changes. balance() turns these bones afterwards, so put the clip's own pose back first or the lean adds up frame after frame.
+const LEAN=['Spine','Spine1','Neck'],clean={};
+function clipPose(t){for(const n of LEAN)if(clean[n])B[n].quaternion.copy(clean[n]);mixer.setTime(t);for(const n of LEAN)(clean[n]??=Q()).copy(B[n].quaternion)}
+function pose(){const f=time/clipLen;clipPose(Math.min(time,clipLen-.0001));root.updateMatrixWorld(true);holdBar();
  const p=PHASES.find(p=>f<p[0]);if($('#phase').textContent!==p[1]){$('#phase').textContent=p[1];$('#cue').textContent=p[2]}
  $('#scrub').value=Math.round(f*1000);$('#scrub').setAttribute('aria-valuetext',p[1]);dirty=true}
 
@@ -137,11 +140,11 @@ function wire(){
 // From the side the plates would hide the body, so they fade.
 function seeThrough(){const k=Math.min(1,Math.max(0,(Math.abs(Math.sin(controls.getAzimuthalAngle()))-.72)/.2)),o=1-.88*k;for(const m of plates){m.opacity=o;if(m.transparent!==k>0){m.transparent=k>0;m.depthWrite=!m.transparent;m.needsUpdate=true}}}
 let last=0,fr=[],low=0,loadS=0,worst=0,shown='';
-function report(){const f=fr.length?Math.round(1000/(fr.reduce((a,b)=>a+b)/fr.length)):0,sl=Math.round(Math.max(...fr));fr=[];
+function report(){const f=Math.round(1000*fr.length/fr.reduce((a,b)=>a+b)),sl=Math.round(Math.max(...fr));fr=[];
  if(f<40&&++low>=2&&renderer.getPixelRatio()>1){renderer.setPixelRatio(Math.max(1,renderer.getPixelRatio()-.5));resize();low=0}
  shown=`${f} frames a second · slowest frame ${sl} ms · ready in ${loadS.toFixed(1)} s · sharpness ${renderer.getPixelRatio()}×`;$('#ran').textContent=shown}
 function tick(now){if(dead)return;requestAnimationFrame(tick);const raw=now-last,dt=Math.min(raw,100);last=now;
- if(playing&&!document.hidden){time=(time+dt/1000*speed)%clipLen;pose();if(raw<1500)fr.push(raw);if(fr.length>=90||fr.reduce((a,b)=>a+b,0)>3000)report()}
+ if(playing&&!document.hidden){time=(time+dt/1000*speed)%clipLen;pose();if(raw>0&&raw<1500)fr.push(raw);if(fr.length>=90||fr.reduce((a,b)=>a+b,0)>3000)report()}
  controls.update();if(!dirty)return;dirty=false;rig.rotation.y=controls.getAzimuthalAngle();seeThrough();renderer.render(scene,camera)}
 
 async function start(){
