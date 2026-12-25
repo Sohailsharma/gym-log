@@ -12,7 +12,7 @@ const icon=(ex,size='')=>`<span class="ic ${size} g-${ex.group}">${I.svg(ex.icon
 const GEAR='<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>';
 const CHECK='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>';
 const DOTS='<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="5" cy="12" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="19" cy="12" r="1.6"/></svg>';
-let route='today',trainTab='plan',foodDate=St.ymd(),progRange=84,progEx='',summaryId=null;
+let route='today',trainTab='plan',foodDate=St.ymd(),progRange=84,progEx='',summaryId=null,foodTab='diary',spendMonth=St.ymd().slice(0,7);
 
 /* ---------- feedback ---------- */
 let toastT;
@@ -122,9 +122,11 @@ function vToday(){
  const prog=(()=>{const out=[];for(const s of S.sessions.slice(0,6))for(const it of s.items){if(out.find(o=>o.ex===it.ex))continue;const h=St.history(it.ex);if(h.length<2)continue;const a=St.bestOf(h[h.length-1].it),b=St.bestOf(h[0].it);if(a&&b&&b.w!=null&&a.w!=null)out.push({ex:it.ex,from:a.w,to:b.w})}return out.slice(0,3)})();
  return`<header class="hd"><p class="meta">${esc(new Date().toLocaleDateString(undefined,{weekday:'long',day:'numeric',month:'long'}))}</p><button type="button" class="icon-btn" data-a="settings" aria-label="Settings">${GEAR}</button></header>
  ${S.migrated&&!S.migratedSeen?`<div class="note">Your earlier logs came across: ${S.migrated.sessions} workouts and ${S.migrated.entries} food entries. <button type="button" class="link" data-a="mig-ok">OK</button></div>`:''}
+ ${St.backupDue()?`<div class="note"><p>${S.settings.lastBackup?'It has been over a month since your last backup.':'Your logs are only on this phone. Save a copy somewhere safe.'}</p><div class="note-a"><button type="button" class="link" data-a="backup">Back up now</button><button type="button" class="link quiet" data-a="backup-later">Later</button></div></div>`:''}
  <button type="button" class="lefts mini" data-a="go-food" aria-label="Open food diary">${leftNum(tt.p,tg.p,'g','protein','prot',1)}${leftNum(tt.kcal,tg.kcal,'','kcal','kcal',1)}</button>
  <div class="cols"><section>${main}</section>
  <div><section class="row-s"><p><b>${w.count} of ${w.target}</b> this week</p><div class="dots" role="list">${w.days.map(x=>`<i role="listitem" class="${x.state} ${x.today?'today':''}" aria-label="${esc(x.d.toLocaleDateString(undefined,{weekday:'long'}))}${x.state==='done'?', trained':x.state==='plan'?', planned':''}">${esc(x.letter?x.letter[0]:'')}</i>`).join('')}</div></section>
+ ${todaySupps(today,anyPlan&&!planned)}
  <section class="fuel"><div class="row2 flush"><button type="button" class="btn" data-a="go-food">Add food</button><button type="button" class="btn ghost" data-a="weigh">Log weight</button></div></section>
  ${last&&!doneToday.length||prog.length?`<section class="panel"><div class="ph"><h2>Lately</h2><button type="button" class="link" data-a="go-progress">Progress</button></div>
   ${last&&!doneToday.length?`<div class="li"><div class="sp"><b>${esc(last.day)}, ${esc(last.title||'Workout')}</b><p class="fine">${fmtDate(last.date)}, ${St.sessionSets(last)} sets, ${dur(St.sessionDuration(last))}</p></div></div>`:''}
@@ -132,6 +134,92 @@ function vToday(){
  ${!matchMedia('(display-mode: standalone)').matches&&!navigator.standalone&&!localStorage.getItem('form-install-hide')?`<section class="panel"><div class="ph"><h2>Put FORM on your Home Screen</h2><button type="button" class="link" data-a="install-hide">Hide</button></div><p class="fine">In Safari, tap Share, then “Add to Home Screen”. It then opens full screen and works offline.</p></section>`:''}</div></div>`;
 }
 const barBlock=(kg,ex)=>`<div class="barb">${barSVG(kg)}<p>${kg==null?`${esc(ex.name)}: no weight logged yet`:`${esc(ex.name)}: ${esc(load(kg).text)}`}</p></div>`;
+
+/* ---------- SUPPLEMENTS ---------- */
+const n0=n=>r1(n).toLocaleString();
+const doseText=x=>`${n0(x.dose)} ${x.unit==='g'?'g':x.dose===1?x.unit:x.unit+'s'}`;
+const leftUnit=(x,n)=>x.unit==='g'?(n===1?'dose':'doses'):n===1?x.unit:x.unit+'s';
+const tickBtn=(x,date)=>{const on=St.tookOn(x,date)>0;return`<button type="button" class="tick ${on?'on':''}" data-a="supp-tick" data-id="${esc(x.id)}" aria-pressed="${on}" aria-label="${esc(x.name)} taken today">${on?CHECK:''}</button>`};
+function runsOut(x){const n=St.suppLeft(x);if(n==null)return null;const pace=St.suppPace(x),wk=pace?n/pace:null;
+ const d=wk==null?0:Math.round(wk*7);return{n,low:n===0||wk!=null&&wk<2.01,when:wk==null||n===0?'':d<14?`about ${d||1} day${d>1?'s':''}`:wk<10?`about ${Math.round(wk)} weeks`:`about ${Math.round(wk/4.35)} months`}}
+const leftText=x=>{const o=runsOut(x);if(!o)return'';if(!o.n)return'<span class="low">None left</span>';return o.low?`<span class="low">${n0(o.n)} ${leftUnit(x,o.n)} left, running low</span>`:`<b>${n0(o.n)} ${leftUnit(x,o.n)} left</b>${o.when?', '+o.when:''}`};
+function tub(x){const n=St.suppLeft(x),f=n==null?0:Math.max(0,Math.min(1,n/(x.stock.full||1))),h=54*f;
+ return`<svg class="tub" viewBox="0 0 58 74" aria-hidden="true"><rect x="8" y="2" width="42" height="10" rx="3" class="lid"/><rect x="3" y="14" width="52" height="58" rx="8" class="jar"/><clipPath id="tb-${esc(x.id)}"><rect x="5" y="16" width="48" height="54" rx="6"/></clipPath><rect x="5" y="${70-h}" width="48" height="${h}" style="fill:var(--${esc(x.color||'stone')})" clip-path="url(#tb-${esc(x.id)})"/></svg>`}
+function todaySupps(today,rest){const due=S.supps.filter(x=>x.when==='daily'||x.when==='train'&&(!rest||St.tookOn(x,today)));const low=S.supps.filter(x=>x.when==='food'&&(runsOut(x)||{}).low);
+ if(!due.length&&!low.length)return'';
+ return`<section class="panel"><div class="ph"><h2>Supplements</h2><button type="button" class="link" data-a="go-supps">See all</button></div>${due.map(x=>{const o=runsOut(x);return`<div class="tk"><div class="sp"><b>${esc(x.name)}</b><p class="fine">${doseText(x)}${o&&o.low?`, ${leftText(x)}`:''}</p></div>${tickBtn(x,today)}</div>`}).join('')}${low.map(x=>`<div class="tk"><div class="sp"><b>${esc(x.name)}</b><p class="fine">${leftText(x)}</p></div></div>`).join('')}</section>`}
+function vSupps(){
+ const today=St.ymd();
+ const strip=x=>{const log=S.suppLog.filter(l=>l.s===x.id).map(l=>l.date).sort();if(x.when!=='daily'||!log.length)return'';let yes=0,of=0;const cells=[];
+  for(let i=13;i>=0;i--){const d=new Date();d.setDate(d.getDate()-i);const k=St.ymd(d),on=log.includes(k),pre=k<log[0];if(!pre&&(i||on)){of++;if(on)yes++}cells.push(`<i class="${on?'y':pre||!i?'n':''}"></i>`)}
+  return`<div class="d14" role="img" aria-label="Taken ${yes} of the last ${of} days">${cells.join('')}</div>|Taken ${yes} of the last ${of} day${of===1?'':'s'}. `};
+ return`<div class="cols"><section>${S.supps.map(x=>{const t=St.tookOn(x,today),left=leftText(x),food=x.when==='food';
+  const plan=food?'':`${doseText(x)} ${x.when==='daily'?'every day':'on training days'}${x.caf?`, ${n0(x.caf)}\u00a0mg caffeine`:''}. `;
+  return`<div class="sup">${tub(x)}<div><h2>${esc(x.name)}</h2><p class="fine">${plan}${left}</p></div>${food?`<div class="auto"><b>${n0(t)}</b>${leftUnit(x,t)} today</div>`:tickBtn(x,today)}
+  ${(strip(x)||'|').split('|')[0]}<p class="fine wide">${(strip(x)||'|').split('|')[1]}${food?'Counted from your food diary, so you never log it twice. ':''}<button type="button" class="link" data-a="supp-edit" data-id="${esc(x.id)}" aria-label="Edit ${esc(x.name)}">${left?'Edit':'Add what you have'}</button></p></div>`}).join('')||'<p class="lede">No supplements yet.</p>'}</section>
+ <section><div class="row2"><button type="button" class="btn" data-a="supp-new">Add supplement</button><button type="button" class="btn ghost" data-a="buy-new">Add purchase</button></div>
+ <p class="fine pad">Creatine builds up over weeks, so taking it daily matters more than the time of day. Doses here are yours to set. Follow the label.</p></section></div>`}
+function suppSheet(x){
+ const isNew=!x,food=x&&x.when==='food';x=x||{id:St.uid('s'),name:'',when:'daily',unit:'g',dose:'',color:['lavender','ochre','blue','stone'][S.supps.length%4],stock:null};const left=St.suppLeft(x);let when=x.when,unit=x.unit;
+ const seg=(k,opts,v)=>`<div class="seg small" role="radiogroup">${opts.map(([a,l])=>`<button type="button" role="radio" aria-checked="${v===a}" data-${k}="${a}">${l}</button>`).join('')}</div>`;
+ sheet(isNew?'Add supplement':esc(x.name),`${food?'<p class="fine">Scoops come off when you log whey in your food diary.</p>':`<label class="lbl" for="sn">Name</label><input id="sn" maxlength="40" value="${esc(x.name)}" ${isNew?'autofocus':''}>
+  <p class="lbl">When</p>${seg('when',[['daily','Every day'],['train','Training days']],when)}
+  <div class="grid2"><div><label class="lbl" for="sd">Dose</label><input id="sd" inputmode="decimal" value="${x.dose}"></div><div><p class="lbl">Unit</p>${seg('unit',[['g','g'],['scoop','scoop'],['pill','pill']],unit)}</div></div>
+  <label class="lbl" for="sc">Caffeine per dose in mg (optional, from the label)</label><input id="sc" inputmode="numeric" value="${x.caf||''}">`}
+  <label class="lbl" for="sl">${food?'Scoops':'Doses'} left now</label><input id="sl" inputmode="numeric" value="${left==null?'':r1(left)}" placeholder="Leave empty to skip">
+  <p class="fine">${food?'':'One dose is what you take at a time. '}New tubs are added for you when you log a purchase.</p>
+  <div class="row2">${isNew||food?'':'<button type="button" class="btn ghost danger-t" data-del>Remove</button>'}<button type="button" class="btn pri" data-ok>Save</button></div>`,sh=>{
+  sh.addEventListener('click',async e=>{const b=e.target.closest('button');if(!b)return;
+   for(const k of ['when','unit'])if(b.dataset[k]){if(k==='when')when=b.dataset[k];else unit=b.dataset[k];sh.querySelectorAll(`[data-${k}]`).forEach(y=>y.setAttribute('aria-checked',y===b))}
+   if('ok' in b.dataset){const lv=sh.querySelector('#sl').value.trim(),l=St.num(lv);if(lv&&(l==null||l<0||l>5000)){toast('Check how much is left');return}
+    if(!food){const name=sh.querySelector('#sn').value.trim(),d=St.num(sh.querySelector('#sd').value),c=St.num(sh.querySelector('#sc').value);if(!name){toast('Give it a name');return sh.querySelector('#sn').focus()}if(!(d>0)){toast('Enter a dose above zero');return sh.querySelector('#sd').focus()}
+     Object.assign(x,{name,dose:d,unit,when,caf:c>0?c:undefined})}
+    if(!lv)x.stock=null;else if(left==null||Math.abs(l-r1(left))>.01){const full=x.stock&&x.stock.full;St.setStock(x,l);if(full>l)x.stock.full=full}
+    if(isNew)S.supps.push(x);await St.saveSupps();closeSheet();render();toast('Saved')}
+   if('del' in b.dataset){if(!await confirmSheet('Remove this supplement?','Its ticks are removed too. Purchases stay.','Remove',true))return;S.supps=S.supps.filter(y=>y.id!==x.id);S.suppLog=S.suppLog.filter(l=>l.s!==x.id);await St.saveSupps();await St.kv('suppLog',S.suppLog);render();toast('Removed')}})})}
+
+/* ---------- SPENDING ---------- */
+const money=v=>{const c=Math.round(v*100)/100,s=Math.abs(c).toLocaleString(undefined,Number.isInteger(c)?{}:{minimumFractionDigits:2,maximumFractionDigits:2}),k=S.settings.currency||'$';return`${c<0?'−':''}${k}${k.length>1?'\u00a0':''}${s}`};
+const money2=v=>{const k=S.settings.currency||'$';return`${k}${k.length>1?'\u00a0':''}${v.toLocaleString(undefined,{minimumFractionDigits:2,maximumFractionDigits:2})}`};
+const buyName=b=>b.cat==='other'&&b.name?b.name:St.buyKind(b.cat).name;
+const buyAmt=b=>{const k=St.buyKind(b.cat);return!b.amt?'':k.amt==='mass'?`, ${n0(b.amt)} ${b.unit||'kg'}`:k.amt==='g'?`, ${n0(b.amt)} g`:`, ${n0(b.amt)}${k.id==='eggs'?'':' '+k.unit}`};
+function vSpend(){
+ const now=St.ymd().slice(0,7),list=St.monthBuys(spendMonth),sum=list.reduce((a,b)=>a+b.paid,0),bud=S.settings.budget,d=St.pd(spendMonth+'-01');
+ const groups=[];for(const b of list){const k=St.buyKind(b.cat);let g=groups.find(x=>x.n===k.group);if(!g)groups.push(g={n:k.group,c:k.color,v:0});g.v+=b.paid}groups.sort((a,b)=>b.v-a.v);
+ const pr=St.proteinPrices(),max=Math.max(...pr.map(x=>x.per30));
+ const name=d.toLocaleDateString(undefined,d.getFullYear()===new Date().getFullYear()?{month:'long'}:{month:'long',year:'numeric'});
+ return`<div class="cols"><section><div class="mnav"><button type="button" class="icon-btn bare" data-a="mon" data-n="-1" aria-label="Previous month">‹</button><h2>${esc(name)}</h2><button type="button" class="icon-btn bare" data-a="mon" data-n="1" aria-label="Next month" ${spendMonth>=now?'disabled':''}>›</button></div>
+ <div class="spent"><strong>${money(sum)}</strong><div>${bud?`<b class="${sum>bud?'low':''}">${sum>bud?`${money(sum-bud)} over`:`${money(bud-sum)} left`}</b><span class="fine">of your ${money(bud)} budget</span>`:''}<button type="button" class="link" data-a="budget">${bud?'Change':'Set a budget'}</button></div></div>
+ ${sum>0?`<div class="stack" aria-hidden="true">${groups.filter(g=>g.v>0).map(g=>`<i style="flex:${g.v};background:var(--${g.c})"></i>`).join('')}</div><div class="key">${groups.map(g=>`<span style="--c:var(--${g.c})">${g.n} <b>${money(g.v)}</b></span>`).join('')}</div>`:''}
+ <button type="button" class="btn hot wide add-buy" data-a="buy-new">Add purchase</button></section>
+ <div>${pr.length?`<section class="panel"><div class="ph"><h2>${pr.length>1?'Cheapest protein':'Protein cost'}</h2><span class="fine">per 30 g, last 90 days</span></div>${pr.map(x=>{const k=St.buyKind(x.cat);return`<div class="val"><span>${k.name}</span><span><i style="width:${x.per30/max*100}%;background:var(--${k.color})"></i></span><em>${money2(x.per30)}</em></div>`}).join('')}</section>`:''}
+ <section class="panel"><div class="ph"><h2>Purchases</h2></div>${list.map(b=>`<button type="button" class="li btnrow" data-a="buy-edit" data-id="${esc(b.id)}"><div class="sp"><b>${esc(buyName(b))}${buyAmt(b)}</b><p class="fine">${fmtDate(b.date)}</p></div><b>${money(b.paid)}</b></button>`).join('')||`<p class="fine">${S.buys.length?'Nothing logged this month.':'Add what you spend on protein and supplements. You will see the monthly total and which protein costs you least.'}</p>`}</section></div></div>`}
+function buySheet(b){
+ const isNew=!b,cur=S.settings.currency||'$';let cat=b?b.cat:'whey',mu=(b&&b.unit)||S.settings.massUnit||U.label(),x=b||{};
+ const drew=()=>{const k=St.buyKind(cat);return k.amt?`<div><label class="lbl" for="ba">${k.amt==='mass'?'Amount':k.amt==='g'?'Amount (g)':`How many ${k.unit}`}</label><div class="amt"><input id="ba" inputmode="decimal" value="${x.amt||''}">${k.amt==='mass'?`<div class="seg small" role="radiogroup" aria-label="Unit">${['kg','lb'].map(u=>`<button type="button" role="radio" aria-checked="${mu===u}" data-mu="${u}">${u}</button>`).join('')}</div>`:''}</div></div>`:`<div><label class="lbl" for="bp">Protein in it, g (optional)</label><input id="bp" inputmode="decimal" value="${x.p||''}"></div>`};
+ sheet(isNew?'Add purchase':'Edit purchase',`<p class="lbl">What did you buy?</p><div class="chips" role="radiogroup" aria-label="What did you buy?">${D.BUYS.map(k=>`<button type="button" class="chip" role="radio" aria-checked="${k.id===cat}" data-cat="${k.id}">${k.name}</button>`).join('')}</div>
+  <div id="bo"></div><div class="grid2"><div><label class="lbl" for="bv">Paid (${esc(cur)})</label><input id="bv" inputmode="decimal" value="${x.paid??''}"></div><div id="bm">${drew()}</div></div>
+  <label class="lbl" for="bd">Date</label><input id="bd" type="date" value="${x.date||St.ymd()}" max="${St.ymd()}"><div id="bf"></div>
+  <div class="row2">${isNew?'':'<button type="button" class="btn ghost danger-t" data-del>Delete</button>'}<button type="button" class="btn pri" data-ok>Save purchase</button></div>`,sh=>{
+  const q=s=>sh.querySelector(s),val=s=>q(s)?St.num(q(s).value):null;let fill=isNew||!!x.refill;
+  const facts=()=>{const f=St.buyFacts(cat,val('#ba'),mu);if(cat==='other'){const p=val('#bp');if(p>0)f.p=p}return f};
+  const info=()=>{const f=facts(),paid=val('#bv'),k=St.buyKind(cat),s=k.supp&&St.suppById(k.supp),out=[];if(f.doses)out.push(`<b>${n0(f.doses)}</b> ${s?leftUnit(s,f.doses):'doses'}`);if(f.p>0)out.push(paid>0?`<b>${money2(paid/f.p*30)}</b> per 30 g protein`:`<b>${n0(Math.round(f.p))}</b> g protein`);else if(f.doses&&paid>0)out.push(`<b>${money2(paid/f.doses)}</b> each`);
+   q('#bf').innerHTML=(out.length?`<p class="facts">${out.join(', ')}</p>`:'')+(f.doses&&s?`<label class="toggle"><input type="checkbox" id="br" ${fill?'checked':''}> Add to your ${esc(s.name.toLowerCase())} tub</label>`:'')+(k.food&&k.amt==='mass'&&k.id!=='whey'?`<p class="fine">Protein is worked out from ${esc((St.foodById(k.food)||{name:'raw weight'}).name.toLowerCase())}. Edit it in the food library.</p>`:'')};
+  const other=()=>{q('#bo').innerHTML=cat==='other'?`<label class="lbl" for="bn">Name</label><input id="bn" maxlength="40" value="${esc(x.name||'')}" placeholder="e.g. Greek yogurt">`:''};
+  other();info();
+  sh.addEventListener('input',e=>{if(e.target.id==='br')fill=e.target.checked;else if(/^b[vap]$/.test(e.target.id))info()});
+  sh.addEventListener('click',async e=>{const t=e.target.closest('button');if(!t)return;
+   if(t.dataset.cat){cat=t.dataset.cat;x=Object.assign({},x,{amt:'',p:''});sh.querySelectorAll('[data-cat]').forEach(y=>y.setAttribute('aria-checked',y===t));q('#bm').innerHTML=drew();other();info()}
+   if(t.dataset.mu){mu=t.dataset.mu;sh.querySelectorAll('[data-mu]').forEach(y=>y.setAttribute('aria-checked',y===t));info()}
+   if('ok' in t.dataset){const paid=val('#bv'),amt=val('#ba'),k=St.buyKind(cat),date=q('#bd').value||St.ymd();if(paid==null||paid<0||paid>1e7){toast('Enter what you paid');return q('#bv').focus()}
+    if(q('#ba')&&q('#ba').value.trim()&&!(amt>0)){toast('Enter an amount above zero');return q('#ba').focus()}
+    const f=facts();t.disabled=true;
+    await St.saveBuy({id:b&&b.id,cat,paid,amt:amt||undefined,unit:k.amt==='mass'?mu:undefined,p:f.p?r1(f.p):undefined,name:cat==='other'?(q('#bn').value.trim()||undefined):undefined,date,refill:fill&&f.doses?f.doses:undefined,t:(b&&b.t)||Date.now()});
+    if(k.amt==='mass'&&S.settings.massUnit!==mu){S.settings.massUnit=mu;await St.kv('settings',S.settings)}
+    foodTab='spend';spendMonth=date.slice(0,7);closeSheet();render();toast(isNew?'Purchase added':'Saved')}
+   if('del' in t.dataset){if(!await confirmSheet('Delete this purchase?',b.refill?'Its scoops or doses come off your tub too.':'It comes off your monthly total.','Delete',true))return;await St.delBuy(b.id);render();toast('Purchase deleted')}})})}
+function budgetSheet(){sheet('Monthly budget',`<div class="grid2"><div><label class="lbl" for="bg">Budget (empty for none)</label><input id="bg" inputmode="decimal" value="${S.settings.budget||''}" autofocus></div><div><label class="lbl" for="bc">Currency symbol</label><input id="bc" maxlength="4" value="${esc(S.settings.currency||'$')}"></div></div><div class="row2"><button type="button" class="btn pri" data-ok>Save</button></div>`,sh=>{
+ sh.querySelector('[data-ok]').onclick=async()=>{const t=sh.querySelector('#bg').value.trim(),v=St.num(t);if(t&&!(v>0)){toast('Enter a budget above zero, or leave it empty');return}S.settings.budget=t?v:null;S.settings.currency=sh.querySelector('#bc').value.trim()||'$';await St.kv('settings',S.settings);closeSheet();render();toast('Saved')}})}
 
 /* ---------- TRAIN ---------- */
 function vTrain(){
@@ -171,7 +259,7 @@ function vActive(){
  const lp=St.lastPerf(it.ex,a.id),ev=lp&&!it.nb&&!workOf(it).some(x=>x.done)?St.evaluate(lp.it,ex):null;
  const ready=ev&&ev.state==='ready'&&ev.to!==ev.w&&!workOf(it).every(x=>x.w===ev.to);
  const top=`<div class="ft"><button type="button" class="icon-btn bare" data-a="leave" aria-label="Back to Today, workout keeps running">‹</button><button type="button" class="tm-e" data-a="${a.pausedAt?'resume':'pause'}" aria-label="${a.pausedAt?'Resume':'Pause'} workout"><span data-live="elapsed">${mmss(St.sessionDuration(a)/1000)}</span></button><span class="segs" aria-hidden="true">${L.map((x,n)=>`<i class="${x.skipped?'sk':isOpen(x)?'':'f'} ${n===i?'c':''}"></i>`).join('')}</span><button type="button" class="fin" data-a="finish">Finish</button></div>`;
- const sub=it.skipped?'Skipped today.':j<0?'All sets done.':`${setName(it,j)}${s.kind==='work'?` of ${workOf(it).length}. Aim for ${ex.lo} to ${ex.hi}${repUnit(ex)==='sec'?' seconds':' reps'}`:', easy reps'}.`;
+ const sub=it.skipped?'Skipped today.':j<0?'All sets done.':`${setName(it,j)}${s.kind==='work'?` of ${workOf(it).length}. Aim for ${ex.lo} to ${ex.hi}${repUnit(ex)==='sec'?' seconds':' reps'}`:', easy reps'}.${(S.prog[it.ex]||{}).back!=null?` Lighter week, back to ${U.show(S.prog[it.ex].back)} ${U.label()} next time.`:''}`;
  const big=(f,label,val,unit)=>`<div class="stp"><button type="button" data-a="step" data-f="${f}" data-n="-1" aria-label="Less ${label}">−</button><label ${numW(val===''?'0':val)}><input class="big" type="text" inputmode="${f==='w'?'decimal':'numeric'}" enterkeyhint="done" autocomplete="off" data-f="${f}" data-i="${i}" data-j="${j}" value="${esc(val)}" placeholder="0" aria-label="${label}"><small>${unit}</small></label><button type="button" data-a="step" data-f="${f}" data-n="1" aria-label="More ${label}">+</button></div>`;
  const body=it.skipped?`<p class="lede"><button type="button" class="btn" data-a="unskip" data-i="${i}">Do it after all</button></p>`:`
   ${ready?`<div class="pn"><p>Every set hit ${ex.hi} last time. Try ${U.show(ev.to)} ${U.label()}?</p><div class="pn-a"><button type="button" class="btn sm" data-a="bump" data-to="${ev.to}">Use ${U.show(ev.to)}</button><button type="button" class="btn sm ghost" data-a="nobump">Not today</button></div></div>`:''}
@@ -203,9 +291,11 @@ function setVal(f,v,from){ // apply a new weight (kg) or rep count to the curren
 }
 function vSummary(){
  const s=S.sessions.find(x=>x.id===summaryId);if(!s){summaryId=null;return vTrain()}
+ const up=(s.recs||[]).filter(r=>r.kind!=='light'),light=(s.recs||[]).filter(r=>r.kind==='light');
  return`${wkHead(s.day,'Workout done',`${esc(s.title||'')}, ${fmtDate(s.date)}`,'done')}${stats(s)}
  ${(s.prs||[]).length?`<section class="panel pr"><div class="ph"><h2>New personal records</h2></div>${s.prs.map(p=>{const ex=St.exById(p.ex);return`<div class="li">${icon(ex,'sm')}<div class="sp"><b>${esc(ex.name)}</b><p class="fine">${U.show(p.w)} ${U.label()} × ${p.r} (best estimated strength so far)</p></div></div>`}).join('')}</section>`:''}
- ${(s.recs||[]).length?`<section class="panel"><div class="ph"><h2>Ready to progress</h2></div><p class="fine">You hit the top of the range on every working set. Pick what happens next time.</p>${s.recs.map(r=>{const ex=St.exById(r.ex);return`<div class="rec">${icon(ex,'sm')}<div class="sp"><b>${esc(ex.name)}</b><p class="fine">${U.show(r.from)} → <b>${U.show(r.to)} ${U.label()}</b></p></div>${r.state==='pending'?`<div class="rec-a"><button type="button" class="btn sm hot" data-a="rec" data-c="accept" data-ex="${esc(r.ex)}">Accept</button><button type="button" class="btn sm ghost" data-a="rec" data-c="later" data-ex="${esc(r.ex)}">Later</button><button type="button" class="btn sm ghost" data-a="rec-custom" data-ex="${esc(r.ex)}">Other</button></div>`:`<span class="tag">${r.state==='later'?'Postponed':'New working weight saved'}</span>`}</div>`}).join('')}</section>`:''}
+ ${up.length?`<section class="panel"><div class="ph"><h2>Ready to progress</h2></div><p class="fine">You hit the top of the range on every working set. Pick what happens next time.</p>${up.map(r=>{const ex=St.exById(r.ex);return`<div class="rec">${icon(ex,'sm')}<div class="sp"><b>${esc(ex.name)}</b><p class="fine">${U.show(r.from)} → <b>${U.show(r.to)} ${U.label()}</b></p></div>${r.state==='pending'?`<div class="rec-a"><button type="button" class="btn sm hot" data-a="rec" data-c="accept" data-ex="${esc(r.ex)}">Accept</button><button type="button" class="btn sm ghost" data-a="rec" data-c="later" data-ex="${esc(r.ex)}">Later</button><button type="button" class="btn sm ghost" data-a="rec-custom" data-ex="${esc(r.ex)}">Other</button></div>`:`<span class="tag">${r.state==='later'?'Postponed':'New working weight saved'}</span>`}</div>`}).join('')}</section>`:''}
+ ${light.length?`<section class="panel"><div class="ph"><h2>Stuck? Go lighter once</h2></div><p class="fine">No progress in your last three sessions on ${light.length>1?'these':'this'}. One easier session can help you recover. The usual weight comes back the time after.</p>${light.map(r=>{const ex=St.exById(r.ex);return`<div class="rec">${icon(ex,'sm')}<div class="sp"><b>${esc(ex.name)}</b><p class="fine">${U.show(r.from)} → <b>${U.show(r.to)} ${U.label()}</b>, one session</p></div>${r.state==='pending'?`<div class="rec-a"><button type="button" class="btn sm hot" data-a="rec" data-c="accept" data-k="light" data-ex="${esc(r.ex)}">Go lighter</button><button type="button" class="btn sm ghost" data-a="rec" data-c="later" data-ex="${esc(r.ex)}">Keep ${U.show(r.from)}</button></div>`:`<span class="tag">${r.state==='accept'?'Lighter next time':'Weight kept'}</span>`}</div>`}).join('')}</section>`:''}
  <section class="panel"><div class="ph"><h2>What you did</h2></div>${s.items.map(it=>{const ex=St.exById(it.ex);return`<div class="li">${icon(ex,'sm')}<div class="sp"><b>${esc(ex.name)}</b><p class="fine">${it.skipped?'Skipped':St.workSets(it).map(x=>`${U.show(x.w)}×${x.r}`).join(' · ')}</p></div></div>`}).join('')}</section>
  <button type="button" class="btn big pri wide" data-a="sum-close">Back to Today</button>`;
 }
@@ -214,18 +304,20 @@ function vSummary(){
 const MEALS=[['breakfast','Breakfast'],['lunch','Lunch'],['dinner','Dinner'],['snacks','Snacks']];
 const usual=k=>S.meals.find(m=>m.id==='tpl-'+k)||S.meals.filter(m=>m.template===k).pop();
 function vFood(){
+ return`<h1 class="title">Food</h1><div class="seg" role="tablist">${[['diary','Diary'],['supps','Supplements'],['spend','Spending']].map(([k,l])=>`<button type="button" role="tab" aria-selected="${foodTab===k}" data-a="ftab" data-k="${k}">${l}</button>`).join('')}</div>${foodTab==='supps'?vSupps():foodTab==='spend'?vSpend():vDiary()}`}
+function vDiary(){
  const d=foodDate,isT=d===St.ymd(),tt=St.dayTotals(d),tg=St.targetsFor(d),es=St.dayEntries(d),dt=St.dayType(d),wd=St.pd(d).getDay(),weekday=wd>0&&wd<6;
  const slots=['breakfast','lunch','dinner'],empty=slots.filter(k=>!es.some(e=>e.meal===k)&&usual(k)),due=weekday?empty[0]:null;
  const other=dt==='train'?'rest':'train',nm={train:'training',rest:'rest'};
- let h=`<header class="hd food"><button type="button" class="icon-btn bare" data-a="fd" data-n="-1" aria-label="Previous day">‹</button><h1>${isT?'Today':esc(fmtDate(d))}</h1><button type="button" class="icon-btn bare" data-a="fd" data-n="1" aria-label="Next day" ${isT?'disabled':''}>›</button><span class="sp"></span><button type="button" class="btn sm ghost" data-a="foods">Food library</button></header>
+ let h=`<header class="hd food"><button type="button" class="icon-btn bare" data-a="fd" data-n="-1" aria-label="Previous day">‹</button><h2>${isT?'Today':esc(fmtDate(d))}</h2><button type="button" class="icon-btn bare" data-a="fd" data-n="1" aria-label="Next day" ${isT?'disabled':''}>›</button><span class="sp"></span><button type="button" class="btn sm ghost" data-a="foods">Food library</button></header>
  <div class="cols"><section><div class="lefts">${leftNum(tt.p,tg.p,'g','protein','prot')}${leftNum(tt.kcal,tg.kcal,'','kcal','kcal')}</div>
  <p class="fine">Targets for a ${nm[dt]} day. <button type="button" class="link" data-a="daytype" data-k="${other}">Switch to ${nm[other]} day</button></p>
  <div class="quick">${weekday&&empty.length===3?`<button type="button" class="btn sm" data-a="tpl">Log all usual meals</button>`:''}<button type="button" class="btn sm ghost" data-a="copyday">Copy previous day</button><button type="button" class="btn sm ghost" data-a="meals">Saved meals</button></div></section><div>`;
- h+=MEALS.map(([k,l])=>{const list=es.filter(e=>e.meal===k);const t=list.reduce((a,e)=>({kcal:a.kcal+(+e.kcal||0),p:a.p+(+e.p||0)}),{kcal:0,p:0});const u=!list.length&&k!=='snacks'?usual(k):null,ut=u&&u.items.reduce((a,x)=>{const m=St.macros(St.foodById(x.foodId),x.qty,x.unit);return{kcal:a.kcal+m.kcal,p:a.p+m.p}},{kcal:0,p:0});
+ h+=MEALS.map(([k,l])=>{const list=es.filter(e=>e.meal===k);const t=list.reduce((a,e)=>({kcal:a.kcal+(+e.kcal||0),p:a.p+(+e.p||0)}),{kcal:0,p:0});const shake=k==='snacks'&&weekday&&dt==='train'&&!list.some(e=>e.foodId==='whey')?S.meals.find(m=>m.id==='tpl-snacks'):null,u=shake||(!list.length&&k!=='snacks'?usual(k):null),ut=u&&u.items.reduce((a,x)=>{const m=St.macros(St.foodById(x.foodId),x.qty,x.unit);return{kcal:a.kcal+m.kcal,p:a.p+m.p}},{kcal:0,p:0});
   return`<section class="meal"><div class="meal-hd"><h2>${l}</h2>${list.length?`<span>${Math.round(t.kcal).toLocaleString()} kcal, ${Math.round(t.p)} g</span>`:''}<button type="button" class="link" data-a="add" data-m="${k}" aria-label="Add to ${l.toLowerCase()}">Add</button></div>
   ${list.map(e=>`<button type="button" class="food-row" data-a="entry" data-id="${esc(e.id)}"><span class="sp">${esc(e.name)}${e.manual?'':` <small>${r1(e.qty)}${e.unit==='g'?' g':'×'}</small>`}</span><span class="fk">${Math.round(e.kcal)} kcal</span><span class="fp">${r1(e.p)} g</span></button>`).join('')}
   ${list.length?`<button type="button" class="link quiet" data-a="savemeal" data-m="${k}">Save as meal</button>`:''}
-  ${u?`<p class="fine">Your usual: ${u.items.map(x=>{const f=St.foodById(x.foodId);return f?esc(f.name.replace(/ \(.*\)|,.*/g,'').toLowerCase())+(x.unit==='g'?` ${r1(x.qty)} g`:x.qty==1?'':` ×${r1(x.qty)}`):''}).filter(Boolean).join(', ')}. About ${Math.round(ut.kcal)} kcal, ${Math.round(ut.p)} g protein.</p><button type="button" class="btn ${k===due?'hot':'ghost sm'}" data-a="usual" data-m="${k}">Log usual ${l.toLowerCase()}</button>`:''}</section>`}).join('');
+  ${u?`<p class="fine">${shake?esc(u.name):'Your usual'}: ${u.items.map(x=>{const f=St.foodById(x.foodId);return f?esc(f.name.replace(/ \(.*\)|,.*/g,'').toLowerCase())+(x.unit==='g'?` ${r1(x.qty)} g`:x.qty==1?'':` ×${r1(x.qty)}`):''}).filter(Boolean).join(', ')}. About ${Math.round(ut.kcal)} kcal, ${Math.round(ut.p)} g protein.</p><button type="button" class="btn ${k===due?'hot':'ghost sm'}" data-a="usual" data-m="${k}">${shake?'Log '+esc(u.name.toLowerCase()):'Log usual '+l.toLowerCase()}</button>`:''}</section>`}).join('');
  return h+`</div></div><p class="fine pad">Values are editable estimates. They depend on ingredients, portion sizes and cooking.</p>`;
 }
 function addSheet(meal,date){
@@ -396,9 +488,9 @@ function settingsSheet(){
  <p class="lbl">Targets (editable starting points, not prescriptions)</p>
  <div class="grid2"><div><label class="lbl" for="tk">Training day kcal</label><input id="tk" inputmode="numeric" value="${T.train.kcal}"></div><div><label class="lbl" for="tp">Training day protein g</label><input id="tp" inputmode="numeric" value="${T.train.p}"></div><div><label class="lbl" for="rk">Rest day kcal</label><input id="rk" inputmode="numeric" value="${T.rest.kcal}"></div><div><label class="lbl" for="rp">Rest day protein g</label><input id="rp" inputmode="numeric" value="${T.rest.p}"></div><div><label class="lbl" for="wt">Sessions per week</label><input id="wt" inputmode="numeric" value="${s.weeklyTarget}"></div></div>
  <p class="lbl">Suggested weight jumps (${U.label()})</p><div class="grid2">${kinds.map(([k,l])=>`<div><label class="lbl" for="inc-${k}">${l}</label><input id="inc-${k}" inputmode="decimal" value="${esc(U.show(inc[k]))}"></div>`).join('')}</div>
- <label class="toggle"><input type="checkbox" id="snd" ${s.sound?'checked':''}> Timer sound</label><label class="toggle"><input type="checkbox" id="vib" ${s.vibrate?'checked':''}> Vibration (where the phone supports it)</label>
+ <label class="toggle"><input type="checkbox" id="snd" ${s.sound?'checked':''}> Timer sound</label><label class="toggle"><input type="checkbox" id="vib" ${s.vibrate?'checked':''}> Vibration (where the phone supports it)</label><label class="toggle"><input type="checkbox" id="awk" ${s.awake!==false?'checked':''}> Keep the screen on during workouts</label>
  <div class="row2"><button type="button" class="btn pri" data-save>Save settings</button></div>
- <h3 class="sub-h">Backup</h3><p class="fine">Your data lives only on this device (${S.storage==='indexeddb'?'IndexedDB':'local storage'}). Clearing Safari website data or deleting the app erases it, so export a backup now and then.</p>
+ <h3 class="sub-h">Backup</h3><p class="fine">Your data lives only on this device (${S.storage==='indexeddb'?'IndexedDB':'local storage'}). Clearing Safari website data or deleting the app erases it. FORM reminds you to back up once a month. ${s.lastBackup?`Last backup: ${esc(new Date(s.lastBackup).toLocaleDateString(undefined,{day:'numeric',month:'long',year:'numeric'}))}.`:'No backup yet.'}</p>
  <div class="row2"><button type="button" class="btn" data-export>Export backup</button><button type="button" class="btn ghost" data-copy>Copy as text</button></div>
  <label class="btn ghost wide file">Restore from backup…<input type="file" id="imp" accept="application/json,.json" hidden></label>
  <p class="fine">Restoring replaces everything on this device with the backup's contents, after you confirm.</p>
@@ -410,10 +502,10 @@ function settingsSheet(){
    if(b.dataset.units){s.units=b.dataset.units;await St.kv('settings',s);closeSheet();render();settingsSheet()}
    if('save' in b.dataset){const n=id=>St.num(sh.querySelector(id).value);const vals=[n('#tk'),n('#tp'),n('#rk'),n('#rp')];if(vals.some(v=>v==null||v<0||v>20000)){toast('Check the targets');return}
     s.targets={train:{kcal:vals[0],p:vals[1]},rest:{kcal:vals[2],p:vals[3]}};const wt=Math.round(n('#wt'));s.weeklyTarget=wt>=1&&wt<=14?wt:3;
-    kinds.forEach(([k])=>{const v=U.parse(sh.querySelector('#inc-'+k).value);if(v!=null)s.increments[k]=v});s.sound=sh.querySelector('#snd').checked;s.vibrate=sh.querySelector('#vib').checked;
+    kinds.forEach(([k])=>{const v=U.parse(sh.querySelector('#inc-'+k).value);if(v!=null)s.increments[k]=v});s.sound=sh.querySelector('#snd').checked;s.vibrate=sh.querySelector('#vib').checked;s.awake=sh.querySelector('#awk').checked;
     await St.kv('settings',s);closeSheet();render();toast('Settings saved')}
-   if('export' in b.dataset){const data=await St.exportData();const blob=new Blob([JSON.stringify(data,null,1)],{type:'application/json'});const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=`form-backup-${St.ymd()}.json`;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},1000);toast('Backup file created')}
-   if('copy' in b.dataset){try{await navigator.clipboard.writeText(JSON.stringify(await St.exportData()));toast('Backup copied. Paste it into Notes to keep it.')}catch{toast('Copy was blocked. Use Export instead.')}}
+   if('export' in b.dataset)await backup();
+   if('copy' in b.dataset){try{await navigator.clipboard.writeText(JSON.stringify(await St.exportData()));await backedUp();toast('Backup copied. Paste it into Notes to keep it.')}catch{toast('Copy was blocked. Use Export instead.')}}
    if('reset' in b.dataset){if(!await confirmSheet('Reset all data?','This deletes every workout, food entry, weight and setting on this device. Type RESET to confirm.','Delete everything',true,'<input data-gate aria-label="Type RESET" placeholder="RESET" autocomplete="off">'))return;await St.resetAll();applyTheme();route='today';location.hash='#today';render();toast('All data reset')}});
   sh.querySelector('#imp').onchange=async e=>{const file=e.target.files[0];if(!file)return;let b;try{b=JSON.parse(await file.text())}catch{toast('That file is not valid JSON. Nothing was changed.');return}
    const errs=St.validateBackup(b);if(errs.length){sheet('Can’t restore this file',`<p class="lede">Nothing was changed.</p><ul>${errs.map(x=>`<li>${esc(x)}</li>`).join('')}</ul>`);return}
@@ -421,6 +513,17 @@ function settingsSheet(){
    await St.restore(b);applyTheme();render();toast('Backup restored')};
  });
 }
+async function backedUp(){S.settings.lastBackup=Date.now();delete S.settings.backupSnooze;await St.kv('settings',S.settings);render()}
+async function backup(){ // share sheet on phones (Save to Files, AirDrop), plain download elsewhere
+ const text=JSON.stringify(await St.exportData(),null,1),name=`form-backup-${St.ymd()}.json`;
+ try{const f=new File([text],name,{type:'application/json'});if(matchMedia('(pointer:coarse)').matches&&navigator.canShare&&navigator.canShare({files:[f]})){await navigator.share({files:[f]});await backedUp();return toast('Backup saved')}}catch(e){if(e&&e.name==='AbortError')return}
+ const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([text],{type:'application/json'}));a.download=name;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},1000);await backedUp();toast('Backup file created')}
+/* keep the screen on while a workout is running */
+let wake=null,waking=false;
+async function keepAwake(){const want=!!S.active&&!S.active.pausedAt&&S.settings.awake!==false&&!document.hidden;
+ if(!want){if(wake){const w=wake;wake=null;try{await w.release()}catch{}}return}
+ if(wake||waking||!navigator.wakeLock)return;waking=true;try{const w=await navigator.wakeLock.request('screen');wake=w;w.addEventListener('release',()=>{if(wake===w)wake=null})}catch{}waking=false;
+ if(wake&&(!S.active||S.active.pausedAt))keepAwake()}
 function applyTheme(){const t=S.settings.theme;try{localStorage.setItem('form-theme',JSON.stringify(t))}catch{}if(t==='light'||t==='dark')document.documentElement.dataset.theme=t;else delete document.documentElement.dataset.theme;
  themeColor()}
 function themeColor(){const t=S.settings.theme,dark=t==='dark'||(t==='system'&&matchMedia('(prefers-color-scheme: dark)').matches);document.querySelector('meta[name=theme-color]').content=focusOn?'#48212e':dark?'#1d1418':'#f6f2e9'}
@@ -442,7 +545,7 @@ $('#timer').addEventListener('click',e=>{const b=e.target.closest('button');if(!
 setInterval(()=>{const t=S.timer;if(t){const left=timerLeft();const v=$('#tmv');if(v)v.textContent=mmss(Math.max(0,Math.ceil(left)));const bar=$('#timer .tm-bar i');if(bar)bar.style.width=Math.max(0,left/t.dur*100)+'%';
   if(left<=0&&!t.fired){t.fired=true;St.kv('timer',t);drawTimer();chime();buzz([200,100,200])}if(left<-120){S.timer=null;St.kv('timer',null);drawTimer()}}
  document.querySelectorAll('[data-live=elapsed]').forEach(el=>{if(S.active)el.textContent=mmss(St.sessionDuration(S.active)/1000)})},250);
-document.addEventListener('visibilitychange',()=>{if(!document.hidden){drawTimer();if(route==='today')render()}});
+document.addEventListener('visibilitychange',()=>{keepAwake();if(!document.hidden){drawTimer();if(route==='today')render()}});
 
 /* ---------- actions ---------- */
 async function act(a,b){
@@ -451,7 +554,13 @@ async function act(a,b){
  case'settings':return settingsSheet();
  case'mig-ok':S.migratedSeen=true;return render();
  case'install-hide':localStorage.setItem('form-install-hide','1');return render();
- case'go-train':return go('train');case'go-food':foodDate=St.ymd();return go('food');case'go-progress':return go('progress');
+ case'go-train':return go('train');case'go-food':foodDate=St.ymd();foodTab='diary';return go('food');case'go-supps':foodTab='supps';return go('food');
+ case'ftab':foodTab=b.dataset.k;if(foodTab==='spend')spendMonth=St.ymd().slice(0,7);return render();
+ case'supp-tick':{const x=St.suppById(b.dataset.id),y=scrollY;const on=await St.toggleSupp(x.id,St.ymd());buzz();render();scrollTo(0,y);const f=view.querySelector(`.tick[data-id="${CSS.escape(x.id)}"]`);if(f)f.focus({preventScroll:true});return toast(on?`${x.name} taken`:`${x.name} unticked`)}
+ case'supp-edit':return suppSheet(St.suppById(b.dataset.id));case'supp-new':return suppSheet();
+ case'buy-new':return buySheet();case'buy-edit':return buySheet(S.buys.find(x=>x.id===b.dataset.id));case'budget':return budgetSheet();
+ case'mon':{const d=St.pd(spendMonth+'-01');d.setMonth(d.getMonth()+(+b.dataset.n));const k=St.ymd(d).slice(0,7),n=St.ymd().slice(0,7);spendMonth=k>n?n:k;return render()}
+ case'backup':return backup();case'backup-later':S.settings.backupSnooze=Date.now()+7*St.DAY;await St.kv('settings',S.settings);return render();case'go-progress':return go('progress');
  case'weigh':return weighSheet();
  case'start':{if(S.active){go('train');return}unlockAudio();St.startSession(b.dataset.d);summaryId=null;go('train');window.scrollTo(0,0);return}
  case'ttab':trainTab=b.dataset.k;return render();
@@ -492,14 +601,14 @@ async function act(a,b){
   if(open&&!await confirmSheet('Finish workout?',`${open} working set${open>1?'s are':' is'} not ticked. Unticked sets won't be saved.`,'Finish'))return;
   b.disabled=true;const s=await St.finishSession();S.timer=null;St.kv('timer',null);drawTimer();summaryId=s&&s.id;$('#toast').hidden=true;buzz([30,60,30]);render();scrollTo(0,0);return}
  case'abandon':{const done=S.active.items.some(it=>it.sets.some(s=>s.done));if(done&&!await confirmSheet('Discard this workout?','Every set you logged in this session will be lost.','Discard workout',true))return;S.active=null;await St.kv('active',null);S.timer=null;St.kv('timer',null);drawTimer();closeSheet();render();return toast('Workout discarded')}
- case'rec':await St.decideRec(summaryId,b.dataset.ex,b.dataset.c);render();return toast(b.dataset.c==='accept'?'New working weight saved':'Postponed. Same weight next time.');
+ case'rec':await St.decideRec(summaryId,b.dataset.ex,b.dataset.c);render();return toast(b.dataset.k==='light'?'Lighter weight set for next time':b.dataset.c==='accept'?'New working weight saved':'Postponed. Same weight next time.');
  case'rec-custom':{const exId=b.dataset.ex;sheet('Set next working weight',`<label class="lbl" for="cw">Weight (${U.label()})</label><input id="cw" inputmode="decimal" autofocus><div class="row2"><button type="button" class="btn pri" data-ok>Save</button></div>`,sh=>{sh.querySelector('[data-ok]').onclick=async()=>{const v=U.parse(sh.querySelector('#cw').value);if(v==null){toast('Enter a weight');return}await St.decideRec(summaryId,exId,'custom',v);closeSheet();render();toast('New working weight saved')}});return}
  case'sum-close':summaryId=null;return go('today');
  case'fd':{const d=St.pd(foodDate);d.setDate(d.getDate()+(+b.dataset.n));const k=St.ymd(d);foodDate=k>St.ymd()?St.ymd():k;return render()}
  case'daytype':S.dayTypes[foodDate]=b.dataset.k;await St.kv('dayTypes',S.dayTypes);return render();
  case'add':return addSheet(b.dataset.m,foodDate);
  case'entry':{const e=S.entries.find(x=>x.id===b.dataset.id);const f=e&&e.foodId&&St.foodById(e.foodId);return f?qtySheet(f,e.meal,foodDate,e):manualEntrySheet(e)}
- case'usual':case'tpl':{b.disabled=true;const added=[],ks=a==='usual'?[b.dataset.m]:['breakfast','lunch','dinner'];for(const k of ks){const m=usual(k);if(m)added.push(...await St.logMeal(m,foodDate,k))}const y=scrollY;render();scrollTo(0,y);return toast(a==='usual'?`Usual ${b.dataset.m} added`:'Usual meals added',async()=>{for(const x of added)await St.delEntry(x.id);render()})}
+ case'usual':case'tpl':{b.disabled=true;const added=[],ks=a==='usual'?[b.dataset.m]:['breakfast','lunch','dinner'];for(const k of ks){const m=usual(k);if(m)added.push(...await St.logMeal(m,foodDate,k))}const y=scrollY;render();scrollTo(0,y);return toast(a==='usual'?(b.dataset.m==='snacks'?'Shake added':`Usual ${b.dataset.m} added`):'Usual meals added',async()=>{for(const x of added)await St.delEntry(x.id);render()})}
  case'copyday':{const d=St.pd(foodDate);d.setDate(d.getDate()-1);const prev=St.dayEntries(St.ymd(d));if(!prev.length)return toast('Nothing logged the day before');const added=[];for(const e of prev)added.push(await St.addEntry(Object.assign({},e,{id:undefined,t:undefined,date:foodDate})));render();return toast(`Copied ${added.length} entries`,async()=>{for(const a of added)await St.delEntry(a.id);render()})}
  case'meals':return mealsSheet();
  case'foods':return foodsSheet();
@@ -534,7 +643,7 @@ function render(){
  document.querySelector('.tabs a[data-r=train]').classList.toggle('live',!!S.active);
  const f=route==='train'&&!!S.active&&!summaryId;if(document.documentElement.classList.toggle('focus',f)!==focusOn){focusOn=f;themeColor()}
  view.innerHTML=route==='train'?vTrain():route==='food'?vFood():route==='progress'?vProgress():vToday();
- drawTimer();
+ drawTimer();keepAwake();
 }
 async function boot(){
  try{await St.load()}catch(e){view.innerHTML=`<section class="empty"><h1 class="title">Storage unavailable</h1><p>FORM couldn't open on-device storage. Private Browsing can block it. Details: ${esc(e&&e.message)}</p></section>`;return}

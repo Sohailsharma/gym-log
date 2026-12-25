@@ -73,14 +73,41 @@ const FOODS=[
  F('apple','Apple, medium','serving',95,0.5,180,''),
  F('bread','Bread slice, whole wheat','serving',80,4,30,''),
  F('salmon','Salmon fillet (cooked)','100g',206,22,150,'cooked'),
+ F('salmon-raw','Salmon fillet (raw)','100g',208,20.4,150,'raw'),
+ F('thigh-cooked','Chicken thigh, skinless (cooked)','100g',179,24.8,150,'cooked'),
+ F('thigh-raw','Chicken thigh, skinless (raw)','100g',121,19.7,150,'raw'),
+ F('beef-cooked','Beef mince, 90% lean (cooked)','100g',217,26.1,150,'cooked'),
+ F('beef-raw','Beef mince, 90% lean (raw)','100g',176,20,150,'raw'),
+ F('pork-cooked','Pork loin, lean (cooked)','100g',173,27.6,150,'cooked'),
+ F('pork-raw','Pork loin, lean (raw)','100g',127,22.4,150,'raw'),
 ];
 // Weekday template: meal -> [foodId, qty, unit('g'|'serving')]
 const TEMPLATE={
- breakfast:[['oats',60,'g'],['whey',1,'serving'],['milk',200,'g'],['banana',1,'serving']],
+ breakfast:[['oats',100,'g'],['whey',1,'serving'],['milk',200,'g'],['banana',1,'serving']],
  lunch:[['khichdi',300,'g'],['egg',3,'serving'],['roti',1,'serving']],
  dinner:[['chicken-cooked',200,'g'],['rice-cooked',200,'g'],['veg',100,'g'],['oil',2,'serving']],
 };
-const SETTINGS={schema:1,units:'kg',theme:'system',weeklyTarget:3,sound:true,vibrate:true,
+// Post-workout shake, offered under Snacks on training days
+const SHAKE={id:'tpl-snacks',name:'Post-workout shake',template:'snacks',items:[{foodId:'whey',qty:1,unit:'serving'}]};
+// Supplements. when: 'daily' | 'train' | 'food' (counted from the food diary). stock: null until the person adds a tub.
+const SUPPS=[
+ {id:'whey',name:'Whey',when:'food',foodId:'whey',unit:'scoop',dose:1,color:'p20',stock:null},
+ {id:'creatine',name:'Creatine',when:'daily',unit:'g',dose:5,color:'sage',stock:null},
+ {id:'pre',name:'Pre-workout',when:'train',unit:'scoop',dose:1,color:'lavender',stock:null},
+];
+// Things to buy. amt: 'mass' (kg or lb), 'g', 'n' (count). food: used to work out protein. supp: tub it refills.
+const BUYS=[
+ {id:'whey',name:'Whey',group:'Whey',amt:'mass',food:'whey',supp:'whey',color:'p20'},
+ {id:'creatine',name:'Creatine',group:'Creatine',amt:'g',supp:'creatine',color:'sage'},
+ {id:'pre',name:'Pre-workout',group:'Pre-workout',amt:'n',unit:'scoops',supp:'pre',color:'lavender'},
+ {id:'chicken',name:'Chicken',group:'Meat',amt:'mass',food:'chicken-raw',color:'hot'},
+ {id:'beef',name:'Beef',group:'Meat',amt:'mass',food:'beef-raw',color:'hot'},
+ {id:'pork',name:'Pork',group:'Meat',amt:'mass',food:'pork-raw',color:'hot'},
+ {id:'eggs',name:'Eggs',group:'Eggs',amt:'n',unit:'eggs',food:'egg',color:'ochre'},
+ {id:'fish',name:'Fish',group:'Fish',amt:'mass',food:'salmon-raw',color:'blue'},
+ {id:'other',name:'Other',group:'Other',amt:null,color:'stone'},
+];
+const SETTINGS={currency:'$',budget:null,awake:true,schema:1,units:'kg',theme:'system',weeklyTarget:3,sound:true,vibrate:true,
  targets:{train:{kcal:2400,p:180},rest:{kcal:2250,p:160}},increments:INCREMENTS,mealSplit:{breakfast:.3,lunch:.3,dinner:.3,snacks:.1}};
-window.FORM_DEFAULTS={APP_NAME,EXERCISES,PROGRAM,FOODS,TEMPLATE,SETTINGS};
+window.FORM_DEFAULTS={APP_NAME,EXERCISES,PROGRAM,FOODS,TEMPLATE,SHAKE,SUPPS,BUYS,SETTINGS};
 })();

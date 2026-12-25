@@ -28,7 +28,7 @@ h1,h2,h3{margin:0;font-weight:400;text-wrap:balance}
 
 main{max-width:600px;margin:0 auto;padding:calc(8px + env(safe-area-inset-top)) var(--pad) 16px}
 .hd{display:flex;align-items:center;justify-content:space-between;gap:8px;min-height:44px;margin-bottom:6px}
-.hd.food{justify-content:flex-start;margin:0 0 10px -12px}.hd.food h1{font:400 28px/1.1 var(--disp)}
+.hd.food{justify-content:flex-start;margin:0 0 10px -12px}.hd.food h2{font:400 28px/1.1 var(--disp)}
 .meta{margin:0;font-size:15px;color:var(--mut)}
 .title{font:400 44px/1.1 var(--disp);margin:6px 0 14px}
 .fine{margin:4px 0 0;font-size:14px;color:var(--mut);line-height:1.4}
@@ -279,3 +279,27 @@ body.has-timer #toast{bottom:calc(var(--tabh) + env(safe-area-inset-bottom) + 13
 .stats+.panel{border-top:0;padding-top:0}
 .row2.flush{margin-top:0}
 @media (max-width:359px){.mini{gap:14px}.mini .left{column-gap:5px}.mini .left strong{font-size:26px}.mini .left p{font-size:13px}}
+
+/* supplements and spending */
+:root{--blue:#3E5BB0}@media (prefers-color-scheme:dark){:root:not([data-theme=light]){--blue:#8FA3E8}}:root[data-theme=dark]{--blue:#8FA3E8}
+.low{color:var(--danger);font-weight:650}
+.note p{margin:0}.note-a{display:flex;gap:20px;align-items:center}.note-a .link{min-height:44px;font-size:14px}
+.tick{flex:none;width:48px;height:48px;border-radius:50%;border:2px solid var(--ink);background:none;display:grid;place-items:center;padding:0;color:var(--ink);transition:transform .12s,background .15s}.tick:active{transform:scale(.92)}
+.tick svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:3;stroke-linecap:round;stroke-linejoin:round}.tick.on{background:var(--ok);border-color:var(--ok);color:var(--bg)}
+.tk{display:flex;align-items:center;gap:12px;padding:8px 0;min-height:64px;border-top:1px solid var(--line)}.ph+.tk{border-top:0}.tk b{font-weight:600}.tk .fine{margin:0}
+.sup{display:grid;grid-template-columns:58px 1fr auto;gap:4px 16px;align-items:center;padding:16px 0 10px;border-top:1px solid var(--line)}.sup:first-child{border-top:0;padding-top:6px}
+.sup h2{font:400 24px/1.15 var(--disp)}.sup .fine b{color:var(--ink)}.sup .wide,.d14{grid-column:2/-1}
+.tub{width:58px;height:74px}.tub .lid{fill:var(--ink)}.tub .jar{fill:var(--surface2)}
+.auto{font-size:14px;color:var(--mut);text-align:right;line-height:1.3}.auto b{display:block;font:400 28px/1.1 var(--disp);color:var(--ink)}
+.d14{display:flex;gap:4px;margin-top:6px}.d14 i{flex:1;height:8px;border-radius:3px;background:var(--steel)}.d14 .y{background:var(--ok)}.d14 .n{background:var(--surface2)}
+.mnav{display:flex;align-items:center;justify-content:space-between;margin:0 -12px 4px}.mnav h2{font:400 24px/1.15 var(--disp)}.mnav button:disabled{opacity:.35}
+.spent{display:flex;align-items:flex-end;justify-content:space-between;gap:12px;flex-wrap:wrap}.spent strong{font:400 60px/1 var(--disp)}.spent>div{text-align:right;margin-left:auto}.spent>div>*{display:block;margin-left:auto}.spent .fine{margin:0}
+.stack{display:flex;gap:3px;height:26px;margin:14px 0 10px}.stack i{border-radius:4px;min-width:4px}
+.key{display:flex;flex-wrap:wrap;gap:6px 16px;font-size:14px;color:var(--mut)}.key span::before{content:"";display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:6px;background:var(--c)}.key b{color:var(--ink);font-weight:650}
+.add-buy{margin:18px 0 20px;min-height:52px}
+.val{display:grid;grid-template-columns:78px 1fr auto;gap:12px;align-items:center;padding:7px 0;font-weight:600;font-size:15px}.val i{display:block;height:12px;border-radius:3px}.val em{font-style:normal;font-weight:700}
+.chip[aria-checked=true]{background:var(--ink);border-color:var(--ink);color:var(--bg)}#sheet .chip{min-height:44px}
+.amt{display:flex;gap:8px;align-items:center}.amt .seg{margin:0;flex:none;padding:3px}.amt .seg button{min-width:36px;padding:0 6px}
+.facts{margin:16px 0 0;padding:12px 0;border:solid var(--line);border-width:1px 0;font-size:15px}.facts b{font:400 24px/1 var(--disp)}
+@media (max-width:359px){.seg button{font-size:13px;padding:0 2px}.dots{gap:3px}.dots i{width:19px;height:19px;font-size:11px}.ph{flex-wrap:wrap}.sup{gap:4px 12px}}
+.dots i{flex:none}.ph .fine{white-space:nowrap}.sup .wide{line-height:1.3}
