@@ -1,0 +1,162 @@
+// FORM 3D test: one body, one back squat. Bundled with esbuild into ../viewer.js (see ../README.md).
+import {WebGLRenderer,Scene,PerspectiveCamera,Color,Vector2,Vector3,Vector4,Quaternion,Matrix4,Group,Mesh,CylinderGeometry,PlaneGeometry,MeshStandardMaterial,MeshBasicMaterial,ShaderMaterial,DirectionalLight,HemisphereLight,PMREMGenerator,NeutralToneMapping,AnimationMixer,WebGLRenderTarget,NoColorSpace} from 'three';
+import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
+import {OrbitControls} from 'three/addons/controls/OrbitControls.js';
+import {MeshoptDecoder} from 'three/addons/libs/meshopt_decoder.module.js';
+import {RoomEnvironment} from 'three/addons/environments/RoomEnvironment.js';
+import {createMuscleMaterial,createBoneMaterial,applyMuscleState} from './materials.js';
+import {createFibreTexture} from './fibre.js';
+import ARMS from './arms.json';
+
+const $=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)];
+const t0=performance.now();
+// Expected roles in a barbell back squat. Not measured activity.
+const ROLES={
+ primary:['vastus_lateralis','vastus_medialis','rectus_femoris','gluteus_maximus'],
+ secondary:['adductor_magnus','biceps_femoris_long_head','semitendinosus','semimembranosus','soleus'],
+ stabilizer:['rectus_abdominis','external_oblique','gluteus_medius','gastrocnemius_medial_head','gastrocnemius_lateral_head','trapezius_middle']};
+const LABEL={primary:'Primary',secondary:'Secondary',stabilizer:'Stabilizer'};
+const COLOR={primary:new Color('#d02a1c'),secondary:new Color('#ee8a52'),stabilizer:new Color('#5b86bd')},PICKED=new Color('#0f8f86');
+const roleOf=id=>Object.keys(ROLES).find(k=>ROLES[k].includes(id))||null;
+const base=id=>id.replace(/_(left|right)$/,'');
+// Share of the clip (0 to 1) at which each phase ends.
+const PHASES=[[.4333,'Lowering','Breathe in, brace, then sit down between your hips.'],[.5333,'Bottom','Stay tight. Heels down, knees in line with your toes.'],[.8667,'Rising','Push the floor away. Breathe out near the top.'],[1.01,'Standing','Reset your breath before the next rep.']];
+
+let mode='work',picked=null,playing=!matchMedia('(prefers-reduced-motion: reduce)').matches,speed=1,time=0,dirty=true,dead=false,DATA={};
+const stage=$('#stage'),canvas=$('#view');
+
+function fail(e){console.error(e);dead=true;document.body.classList.add('failed');$('#status').textContent='The 3D view could not start here, so this is a still picture.';$('#ran').textContent='3D did not start: '+(e&&e.message||e)}
+
+let renderer,scene,camera,controls,mixer,clipLen=3,root,rig,shadow;const muscles=[],B={};
+function setup(){
+ renderer=new WebGLRenderer({canvas,antialias:true,alpha:true,powerPreference:'high-performance'});
+ renderer.setPixelRatio(Math.min(devicePixelRatio||1,2));renderer.setClearColor(0,0);
+ renderer.toneMapping=NeutralToneMapping;renderer.toneMappingExposure=1;
+ scene=new Scene();camera=new PerspectiveCamera(26,1,.1,30);
+ const pm=new PMREMGenerator(renderer),room=new RoomEnvironment();scene.environment=pm.fromScene(room,.04).texture;scene.environmentIntensity=.42;pm.dispose();room.dispose&&room.dispose();
+ rig=new Group();const L=(c,i,x,y,z)=>{const l=new DirectionalLight(c,i);l.position.set(x,y,z);rig.add(l)};
+ L(0xfff4ea,2.4,-2.2,4,3);L(0xffffff,.7,3,1.5,2);L(0xffffff,.9,1,2.5,-3);scene.add(rig,new HemisphereLight(0xffffff,0xd9cfc4,.6));
+ shadow=new Mesh(new PlaneGeometry(1.5,1.3),new ShaderMaterial({transparent:true,depthWrite:false,vertexShader:'varying vec2 u;void main(){u=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',fragmentShader:'varying vec2 u;void main(){float a=smoothstep(1.,0.,length(u-.5)*2.);gl_FragColor=vec4(.2,.1,.08,a*a*.3);}'}));
+ shadow.rotation.x=-Math.PI/2;shadow.position.y=.002;scene.add(shadow);
+ controls=new OrbitControls(camera,canvas);controls.enablePan=false;controls.enableDamping=true;controls.dampingFactor=.12;controls.target.set(0,.86,.03);controls.maxPolarAngle=1.62;controls.minPolarAngle=.5;controls.addEventListener('change',()=>dirty=true);
+ canvas.addEventListener('webglcontextlost',e=>{e.preventDefault();fail(new Error('the browser stopped the 3D view'))});
+}
+
+function adopt(){
+ const shared={pulse:{value:0},curvature:{value:2.2},hatchFreq:{value:.05},rim:new Color('#ffffff'),fibre:{value:createFibreTexture(512,256,4)},fibreAmount:{value:2},belly:{value:new Vector3(.86,1.75,1.45)},grey:{value:new Vector2(1.2,.55)}};
+ const full=g=>/neck|head|hands|feet/.test(g)?0:/forearms|lower_legs/.test(g)?.6:g==='core'?.45:1;
+ root.traverse(n=>{
+  if(n.isBone)B[n.name]=n;
+  if(!n.isMesh)return;n.frustumCulled=false;
+  if(n.userData.fitnit_kind!=='muscle'){n.material=createBoneMaterial();n.userData.pick=new MeshBasicMaterial({color:0,toneMapped:false});if(n.name==='skeleton')softenEyes(n);return}
+  const id=n.userData.fitnit_id||n.name;n.material=createMuscleMaterial(shared,{fibre:!!n.geometry.attributes.uv});n.material.roughness=.45;
+  n.material.userData.u.uBulge.value=.014*full(n.userData.fitnit_group||'')/(n.skeleton.boneInverses[0].getMaxScaleOnAxis()||1);
+  muscles.push({id,base:base(id),mesh:n});n.userData.pick=new MeshBasicMaterial({color:new Color().setHex(muscles.length,NoColorSpace),toneMapped:false});
+ });
+}
+// Blank, statue-like eyes instead of a stare: the pupils and irises are the only near-black points on the skull.
+function softenEyes(n){const c=n.geometry.attributes.color;for(let i=0;i<c.count;i++){const l=(c.getX(i)+c.getY(i)+c.getZ(i))/3;if(l<.13)c.setXYZ(i,.5,.47,.42)}c.needsUpdate=true}
+
+// ---- barbell and hands. The squat clip has empty hands, so the arms are solved to hold a bar on the upper back.
+const V=()=>new Vector3(),Q=()=>new Quaternion(),X=new Vector3(1,0,0);let bar,barLocal;const grip={};
+const wp=(b,v)=>v.setFromMatrixPosition(b.matrixWorld);
+function setWorldQ(b,q){b.quaternion.copy(b.parent.getWorldQuaternion(Q()).invert().multiply(q));b.updateMatrixWorld(true)}
+function swing(b,from,to){setWorldQ(b,Q().setFromUnitVectors(from.normalize(),to.normalize()).multiply(b.getWorldQuaternion(Q())))}
+function armsPose(){for(const k in ARMS)if(B[k])B[k].quaternion.fromArray(ARMS[k]);root.updateMatrixWorld(true)}
+function buildBar(){
+ const steel=new MeshStandardMaterial({color:0xb9bcc0,metalness:.9,roughness:.32}),dark=new MeshStandardMaterial({color:0x2a2b30,roughness:.55}),mid=new MeshStandardMaterial({color:0x3f4046,roughness:.5});
+ bar=new Group();const cy=(r,l,x,m)=>{const c=new Mesh(new CylinderGeometry(r,r,l,40),m);c.rotation.z=Math.PI/2;c.position.x=x;bar.add(c)};
+ cy(.014,2.0,0,steel);for(const s of [-1,1]){cy(.025,.34,s*.85,steel);cy(.03,.02,s*.67,steel);cy(.225,.035,s*.71,dark);cy(.17,.04,s*.71,mid);cy(.06,.045,s*.71,steel);cy(.17,.03,s*.75,dark);cy(.05,.036,s*.75,steel)}
+ scene.add(bar);plates.push(dark,mid);
+ mixer.setTime(0);armsPose();
+ const c=wp(B.Neck,V()).lerp(wp(B.LeftArm,V()).lerp(wp(B.RightArm,V()),.5),.35);barLocal=new Vector3(0,c.y+.02,c.z-.09).applyMatrix4(B.Spine2.matrixWorld.clone().invert());
+ for(const s of ['Left','Right']){ // how the closed hand sits around a bar in the press pose
+  const h=wp(B[s+'Hand'],V()),m=V(),t=V();for(const k of ['Fingers1','Fingers2','Fingers3','Thumb3'])m.add(wp(B[s+k],t));m.multiplyScalar(.25).sub(h);
+  grip[s]={q:B[s+'Hand'].getWorldQuaternion(Q()),off:m,fore:h.clone().sub(wp(B[s+'ForeArm'],V())).normalize()}}
+}
+const HX=.37,plates=[];
+// The clip is a squat without weight. With a bar on the back, balance needs the bar above the middle of the foot, so lean the trunk to put it there.
+const FOOT_Z=.085;
+function balance(){
+ for(let i=0;i<3;i++){const p=barLocal.clone().applyMatrix4(B.Spine2.matrixWorld),h=wp(B.Spine,V()),a=(FOOT_Z-p.z)/(p.y-h.y);
+  for(const n of ['Spine','Spine1'])setWorldQ(B[n],Q().setFromAxisAngle(X,a/2).multiply(B[n].getWorldQuaternion(Q())));
+  setWorldQ(B.Neck,Q().setFromAxisAngle(X,-a*.8).multiply(B.Neck.getWorldQuaternion(Q())))}
+}
+function holdBar(){
+ armsPose();balance();const p=barLocal.clone().applyMatrix4(B.Spine2.matrixWorld);p.x=0;bar.position.copy(p);
+ for(const s of ['Left','Right']){const sg=s==='Left'?1:-1,g=grip[s];let th=0;
+  for(let it=0;it<3;it++){
+   const hq=Q().setFromAxisAngle(X,th),tgt=new Vector3(sg*HX,p.y,p.z).sub(g.off.clone().applyQuaternion(hq));
+   const S=wp(B[s+'Arm'],V()),E=wp(B[s+'ForeArm'],V()),W=wp(B[s+'Hand'],V()),l1=S.distanceTo(E),l2=E.distanceTo(W),d=tgt.clone().sub(S),len=Math.min(d.length(),(l1+l2)*.999),u=d.normalize();
+   const pole=new Vector3(sg*.45,-1,-.35);pole.addScaledVector(u,-pole.dot(u)).normalize();
+   const x=(l1*l1-l2*l2+len*len)/(2*len),h=Math.sqrt(Math.max(0,l1*l1-x*x)),E2=S.clone().addScaledVector(u,x).addScaledVector(pole,h);
+   swing(B[s+'Arm'],E.sub(S),E2.sub(S));const e=wp(B[s+'ForeArm'],V());swing(B[s+'ForeArm'],wp(B[s+'Hand'],V()).sub(e),tgt.sub(e));
+   const f=wp(B[s+'Hand'],V()).sub(wp(B[s+'ForeArm'],V())).normalize();th=Math.atan2(f.z,f.y)-Math.atan2(g.fore.z,g.fore.y);
+   setWorldQ(B[s+'Hand'],Q().setFromAxisAngle(X,th).multiply(g.q));
+  }}
+}
+
+function paint(){for(const m of muscles){const r=roleOf(m.base),mat=m.mesh.material;
+  if(picked===m.base)applyMuscleState(mat,{color:PICKED,tint:.92,glow:.05,rim:.04});
+  else if(mode==='all')applyMuscleState(mat,{dim:0,rim:.04});
+  else if(r)applyMuscleState(mat,{color:COLOR[r],tint:.9,glow:.05,rim:.04});
+  else applyMuscleState(mat,{dim:1,rim:.04})}dirty=true}
+
+function pose(){const f=time/clipLen;mixer.setTime(Math.min(time,clipLen-.0001));root.updateMatrixWorld(true);holdBar();
+ const p=PHASES.find(p=>f<p[0]);if($('#phase').textContent!==p[1]){$('#phase').textContent=p[1];$('#cue').textContent=p[2]}
+ $('#scrub').value=Math.round(f*1000);$('#scrub').setAttribute('aria-valuetext',p[1]);dirty=true}
+
+function dist(){const a=camera.aspect,h=2.02,w=1.42,t=Math.tan(camera.fov*Math.PI/360)*2;return Math.max(h/t,w/(t*a))}
+function look(az){const d=dist(),pol=1.44;controls.minDistance=d*.3;controls.maxDistance=d*1.5;camera.position.set(Math.sin(az)*Math.sin(pol)*d,Math.cos(pol)*d,Math.cos(az)*Math.sin(pol)*d).add(controls.target);controls.update();dirty=true}
+function resize(first){const w=stage.clientWidth,h=stage.clientHeight;if(!w||!h)return;const old=camera.aspect;camera.aspect=w/h;camera.updateProjectionMatrix();renderer.setSize(w,h,false);if(first===true)look(.56);else if(Math.abs(old-camera.aspect)>.01){const d=dist();controls.minDistance=d*.3;controls.maxDistance=d*1.5;camera.position.sub(controls.target).setLength(d).add(controls.target)}dirty=true}
+
+function pickAt(x,y){const r=canvas.getBoundingClientRect(),t=new WebGLRenderTarget(1,1),px=new Uint8Array(4),env=scene.environment,keep=[];
+ root.traverse(n=>{if(n.isMesh){keep.push([n,n.material]);n.material=n.userData.pick}});shadow.visible=bar.visible=false;scene.environment=null;const tm=renderer.toneMapping;renderer.toneMapping=0;
+ camera.setViewOffset(r.width,r.height,x-r.left,y-r.top,1,1);renderer.setRenderTarget(t);renderer.setClearColor(0,1);renderer.clear();renderer.render(scene,camera);renderer.readRenderTargetPixels(t,0,0,1,1,px);
+ renderer.setRenderTarget(null);renderer.setClearColor(0,0);camera.clearViewOffset();renderer.toneMapping=tm;scene.environment=env;shadow.visible=bar.visible=true;for(const [n,m] of keep)n.material=m;t.dispose();dirty=true;
+ const m=muscles[(px[0]<<16|px[1]<<8|px[2])-1];return m?m.base:null}
+
+function choose(id){picked=id===picked?null:id;const d=picked&&DATA[picked],r=picked&&roleOf(picked);
+ $('#info').hidden=$('#label').hidden=!d;if(d)$('#label').textContent=d[0]+(r?' · '+LABEL[r]:'');if(d){$('#m-name').textContent=d[0];$('#m-full').textContent=d[1]===d[0]?'':d[1];$('#m-role').textContent=r?LABEL[r]+' in this squat (expected)':'Not a main muscle in this squat';$('#m-role').dataset.r=r||'';$('#m-text').textContent=d[2]}
+ $$('#lists button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.id===picked));if(!dead)paint()}
+function lists(){for(const r in ROLES){const ul=$('#l-'+r);for(const id of ROLES[r]){if(!DATA[id])continue;const li=document.createElement('li'),b=document.createElement('button');b.type='button';b.textContent=DATA[id][0];b.dataset.id=id;b.setAttribute('aria-pressed','false');b.onclick=()=>{choose(id);if(picked)$('#info').scrollIntoView({block:'nearest'})};li.append(b);ul.append(li)}}}
+
+function setPlay(p){playing=p;$('#play').textContent=p?'Pause':'Play';dirty=true}
+const seg=(sel,fn)=>$$(sel+' button').forEach(b=>b.onclick=()=>{$$(sel+' button').forEach(o=>o.setAttribute('aria-pressed',o===b));fn(b.dataset.v)});
+function wire(){
+ $('#play').onclick=()=>setPlay(!playing);$('#scrub').oninput=e=>{setPlay(false);time=e.target.value/1000*clipLen;pose()};
+ seg('#mode',v=>{mode=v;document.body.dataset.mode=v;paint()});seg('#speed',v=>speed=+v);
+ $$('#views button').forEach(b=>b.onclick=()=>look(+b.dataset.v));$('#close').onclick=()=>choose(null);
+ let d=null,many=false;canvas.addEventListener('pointerdown',e=>{many=!e.isPrimary;d=[e.clientX,e.clientY,e.timeStamp]});
+ canvas.addEventListener('pointerup',e=>{if(!d||many||!e.isPrimary)return;if(Math.hypot(e.clientX-d[0],e.clientY-d[1])<8&&e.timeStamp-d[2]<500){const id=pickAt(e.clientX,e.clientY);if(id)choose(id===picked?picked:id);else choose(null)}d=null});
+ canvas.addEventListener('keydown',e=>{const s={ArrowLeft:-.2,ArrowRight:.2}[e.key];if(s==null)return;e.preventDefault();look(controls.getAzimuthalAngle()+s)});
+ new ResizeObserver(resize).observe(stage);
+}
+
+// ---- drawing only when something changed, and a smoothness reading
+// From the side the plates would hide the body, so they fade.
+function seeThrough(){const k=Math.min(1,Math.max(0,(Math.abs(Math.sin(controls.getAzimuthalAngle()))-.72)/.2)),o=1-.88*k;for(const m of plates){m.opacity=o;if(m.transparent!==k>0){m.transparent=k>0;m.depthWrite=!m.transparent;m.needsUpdate=true}}}
+let last=0,fr=[],low=0,loadS=0,worst=0,shown='';
+function report(){const f=fr.length?Math.round(1000/(fr.reduce((a,b)=>a+b)/fr.length)):0,sl=Math.round(Math.max(...fr));fr=[];
+ if(f<40&&++low>=2&&renderer.getPixelRatio()>1){renderer.setPixelRatio(Math.max(1,renderer.getPixelRatio()-.5));resize();low=0}
+ shown=`${f} frames a second · slowest frame ${sl} ms · ready in ${loadS.toFixed(1)} s · sharpness ${renderer.getPixelRatio()}×`;$('#ran').textContent=shown}
+function tick(now){if(dead)return;requestAnimationFrame(tick);const raw=now-last,dt=Math.min(raw,100);last=now;
+ if(playing&&!document.hidden){time=(time+dt/1000*speed)%clipLen;pose();if(raw<1500)fr.push(raw);if(fr.length>=90||fr.reduce((a,b)=>a+b,0)>3000)report()}
+ controls.update();if(!dirty)return;dirty=false;rig.rotation.y=controls.getAzimuthalAngle();seeThrough();renderer.render(scene,camera)}
+
+async function start(){
+ const names=fetch('model/muscles.json').then(r=>{if(!r.ok)throw new Error('muscle names did not load');return r.json()});
+ try{
+  DATA=await names;lists();setup();const L=new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
+  const [b,c]=await Promise.all([L.loadAsync('model/body.glb'),L.loadAsync('model/squat.glb')]);
+  root=b.scene;scene.add(root);mixer=new AnimationMixer(root);mixer.clipAction(c.animations[0]).play();clipLen=c.animations[0].duration;
+  adopt();buildBar();wire();resize(true);paint();pose();setPlay(playing);
+  renderer.render(scene,camera);loadS=(performance.now()-t0)/1000;$('#status').textContent='';document.body.classList.add('ready');$('#ran').textContent=`Ready in ${loadS.toFixed(1)} s. Press Play to measure smoothness.`;
+  requestAnimationFrame(t=>{last=t;tick(t)});
+ }catch(e){fail(e)}
+}
+// Free the graphics memory when leaving, and start clean when coming back.
+addEventListener('pagehide',()=>{if(renderer&&!dead){dead=true;scene.traverse(n=>{n.geometry&&n.geometry.dispose();n.material&&n.material.dispose()});renderer.dispose();renderer.forceContextLoss()}});
+addEventListener('pageshow',e=>{if(e.persisted)location.reload()});
+window.FORM3D={get state(){return{time,playing,mode,picked,calls:renderer.info.render.calls,tris:renderer.info.render.triangles}},at(t){setPlay(false);time=t*clipLen;pose()},look,B,wp:k=>wp(B[k],V()).toArray(),bar:()=>bar.position.toArray(),pickAt};
+start();
