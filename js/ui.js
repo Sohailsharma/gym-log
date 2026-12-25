@@ -158,6 +158,7 @@ function vSupps(){
   return`<div class="sup">${tub(x)}<div><h2>${esc(x.name)}</h2><p class="fine">${plan}${left}</p></div>${food?`<div class="auto"><b>${n0(t)}</b>${leftUnit(x,t)} today</div>`:tickBtn(x,today)}
   ${(strip(x)||'|').split('|')[0]}<p class="fine wide">${(strip(x)||'|').split('|')[1]}${food?'Counted from your food diary, so you never log it twice. ':''}<button type="button" class="link" data-a="supp-edit" data-id="${esc(x.id)}" aria-label="Edit ${esc(x.name)}">${left?'Edit':'Add what you have'}</button></p></div>`}).join('')||'<p class="lede">No supplements yet.</p>'}</section>
  <section><div class="row2"><button type="button" class="btn" data-a="supp-new">Add supplement</button><button type="button" class="btn ghost" data-a="buy-new">Add purchase</button></div>
+ <button type="button" class="btn ghost wide" data-a="ask" data-k="supps">Ask AI what to buy</button>
  <p class="fine pad">Creatine builds up over weeks, so taking it daily matters more than the time of day. Doses here are yours to set. Follow the label.</p></section></div>`}
 function suppSheet(x){
  const isNew=!x,food=x&&x.when==='food';x=x||{id:St.uid('s'),name:'',when:'daily',unit:'g',dose:'',color:['lavender','ochre','blue','stone'][S.supps.length%4],stock:null};const left=St.suppLeft(x);let when=x.when,unit=x.unit;
@@ -231,7 +232,7 @@ function vTrain(){
   if(!S.sessions.length)return h+`<section class="empty"><div class="big-num">0</div><p>No workouts yet. Your first finished session shows up here.</p></section>`;
   return h+`<section class="panel flat">${S.sessions.map(s=>`<button type="button" class="li btnrow" data-a="session" data-id="${esc(s.id)}"><span class="letter-b">${esc(s.day)}</span><div class="sp"><b>${esc(s.title||'Workout '+s.day)}</b><p class="fine">${fmtDate(s.date)} · ${St.sessionSets(s)} sets · ${dur(St.sessionDuration(s))}${s.migrated?' · imported':''}</p></div><span class="chev">›</span></button>`).join('')}</section>`}
  const nd=St.nextDay();
- h+=`<section class="panel first"><div class="ph"><h2>Plan your week</h2><span class="num-l">${weekModel().count}<small>/${S.settings.weeklyTarget}</small></span></div>${weekStrip(true)}<p class="fine">Tap days you expect to train. Workouts run A, B, C in order, so none gets skipped.</p></section>`;
+ h+=`<section class="panel first"><div class="ph"><h2>Plan your week</h2><span class="num-l">${weekModel().count}<small>/${S.settings.weeklyTarget}</small></span></div>${weekStrip(true)}<p class="fine">Tap days you expect to train. Workouts run A, B, C in order, so none gets skipped.</p><button type="button" class="btn ask" data-a="ask" data-k="train">Ask AI about my plan</button></section>`;
  h+='<div class="cols3">'+S.program.days.map((d,di)=>{const exs=d.slots.map((id,ix)=>({ex:St.exById((S.program.subs||{})[d.id+':'+ix]||id),ix,sub:!!(S.program.subs||{})[d.id+':'+ix],orig:id}));
   return`<section class="wk-card ${d.id===nd.id?'next':''}"><div class="wk-hd"><span class="wk-l" aria-hidden="true">${esc(d.id)}</span><div class="sp"><h2>${esc(d.title)}</h2>${d.id===nd.id?'<p class="fine">Next up</p>':''}</div></div>
   <ol class="exlist">${exs.map(({ex,ix,sub,orig})=>`<li><button type="button" class="exrow" data-a="exsheet" data-ex="${esc(ex.id)}" data-day="${esc(d.id)}" data-ix="${ix}">${icon(ex,'sm')}<span class="sp"><b>${esc(ex.name)}</b><span class="fine">${ex.sets} × ${ex.lo}–${ex.hi} · rest ${mmss(ex.rest)}${sub?' · swapped for '+esc(St.exById(orig).name):''}</span></span><span class="chev">›</span></button></li>`).join('')}</ol>
@@ -269,8 +270,9 @@ function vActive(){
  const pri=a.pausedAt?`<button type="button" class="btn big hot wide" data-a="resume">Resume workout</button>`
   :s&&!it.skipped?(s.done?`<div class="two"><button type="button" class="btn big hot" data-a="saveset">Save ${setName(it,j).toLowerCase()}</button><button type="button" class="btn big ghost" data-a="undoset">Undo</button></div>`:`<button type="button" class="btn big hot wide" data-a="log">Log set${s.kind==='work'&&ex.rest?`, rest ${mmss(ex.rest)}`:''}</button>`)
   :allDone?`<button type="button" class="btn big hot wide" data-a="finish">Finish workout</button>`:`<button type="button" class="btn big hot wide" data-a="goex" data-i="${nx}">Next exercise</button>`;
- return`${top}<div class="exh"><div class="sp"><h1>${esc(ex.name)}</h1><p>${sub}${it.ex!==it.orig?` Swapped for ${esc(St.exById(it.orig).name)}.`:''}</p></div><button type="button" class="icon-btn bare" data-a="exmenu" data-i="${i}" aria-label="Options for ${esc(ex.name)}">${DOTS}</button></div>
- ${body}<div class="dock">${pri}<div class="nx">${nx>=0?`<button type="button" data-a="goex" data-i="${nx}">Next: ${esc(St.exById(L[nx].ex).name)}</button>`:'<span></span>'}<button type="button" data-a="allex"><b>All exercises</b></button></div></div>`;
+ return`<div class="now">${top}<div class="exh"><div class="sp"><h1>${esc(ex.name)}</h1><p>${sub}${it.ex!==it.orig?` Swapped for ${esc(St.exById(it.orig).name)}.`:''}</p></div><button type="button" class="icon-btn bare" data-a="exmenu" data-i="${i}" aria-label="Options for ${esc(ex.name)}">${DOTS}</button></div>
+ ${body}<div class="dock">${pri}<div class="nx">${nx>=0?`<button type="button" data-a="goex" data-i="${nx}">Next: ${esc(St.exById(L[nx].ex).name)}</button>`:'<span></span>'}<button type="button" data-a="allex"><b>All exercises</b></button></div></div></div>
+ <aside class="side" aria-label="Exercises"><h2>${esc(a.title||'Workout')}</h2>${L.map((x,n)=>{const e=St.exById(x.ex),w=workOf(x);return`<button type="button" class="exrow" data-a="goex" data-i="${n}" ${n===i?'aria-current="true"':''}>${icon(e,'sm')}<span class="sp"><b>${esc(e.name)}</b><span class="fine">${x.skipped?'Skipped':`${w.filter(z=>z.done).length} of ${w.length} sets`}</span></span></button>`}).join('')}</aside>`;
 }
 function allSheet(){const a=S.active,c=curSet();
  sheet('All exercises',`<div>${a.items.map((it,n)=>{const ex=St.exById(it.ex),w=workOf(it),d=w.filter(s=>s.done).length;return`<button type="button" class="exrow" data-go="${n}" ${n===c.i?'aria-current="true"':''}>${icon(ex,'sm')}<span class="sp"><b>${esc(ex.name)}</b><span class="fine">${it.skipped?'Skipped':d===w.length?'Done: '+w.map(s=>`${U.show(s.w)||'0'}×${s.r}`).join(', '):`${d} of ${w.length} sets`}</span></span><span class="chev">›</span></button>`}).join('')}</div>
@@ -480,10 +482,54 @@ function exMenu(i){
 }
 
 /* ---------- settings ---------- */
+/* ---------- ask AI: writes the question here, the person pastes it into their own AI app ---------- */
+const AIS=[['claude','Claude','https://claude.ai/new'],['chatgpt','ChatGPT','https://chatgpt.com/'],['gemini','Gemini','https://gemini.google.com/app']];
+const ASK=[['train','Exercises'],['supps','Whey and creatine'],['food','Food and protein']];
+function askText(topic,note){
+ const u=U.label(),L=[],T=S.settings.targets,cur=S.settings.currency||'$',lw=S.weights[0];
+ L.push({train:'Review my gym plan. Tell me which exercises you would add, remove or swap, and why. Point out any muscle group that gets too much or too little work.',
+  supps:'Help me choose a whey protein and a creatine. Compare good options I can buy where I live by price per 30 g of protein (or per 5 g of creatine), ingredients and independent testing. Also tell me if anything I take is not worth the money.',
+  food:'Review my protein and calorie targets and what I actually eat. Suggest simple changes that fit my usual meals and budget.'}[topic]);
+ L.push('Search the web, back your advice with research and link the studies. Say where the evidence is weak. Keep it short, best changes first. Do not suggest shrugs.');
+ if(note)L.push('About me: '+note);
+ let tz='';try{tz=Intl.DateTimeFormat().resolvedOptions().timeZone}catch{}
+ L.push('Here is my data from my gym app.'+(tz?` My time zone is ${tz}.`:'')+(lw?` Body weight: ${U.show(lw.kg)} ${u} (${lw.date}).`:''));
+ if(topic==='train'){
+  L.push(`I train ${S.settings.weeklyTarget} times a week and rotate workouts A, B, C in order. Weights are my last top working set.`);
+  S.program.days.forEach(d=>L.push(`Workout ${d.id}, ${d.title}:\n`+d.slots.map((id,ix)=>{const ex=St.exById((S.program.subs||{})[d.id+':'+ix]||id),lp=St.lastPerf(ex.id),b=lp&&St.bestOf(lp.it);return`- ${ex.name}: ${ex.sets} sets of ${ex.lo} to ${ex.hi}${b?`, last ${U.show(b.w)} ${u} x ${b.r}`:''}`}).join('\n')))}
+ else{
+  L.push(`Daily targets: ${T.train.kcal} kcal and ${T.train.p} g protein on training days, ${T.rest.kcal} kcal and ${T.rest.p} g on rest days.`);
+  const days=[];for(let i=1;i<=14;i++){const d=new Date();d.setDate(d.getDate()-i);const t=St.dayTotals(St.ymd(d));if(t.kcal>0)days.push(t)}
+  if(days.length)L.push(`Logged average over ${days.length} of the last 14 days: ${n0(days.reduce((a,t)=>a+t.kcal,0)/days.length)} kcal, ${n0(days.reduce((a,t)=>a+t.p,0)/days.length)} g protein a day.`);
+  if(S.supps.length)L.push('Supplements:\n'+S.supps.map(x=>`- ${x.name}${x.when==='food'?', logged with food':`: ${x.dose||'?'} ${x.unit}, ${x.when==='daily'?'every day':'training days'}${x.caf?`, ${x.caf} mg caffeine`:''}`}`).join('\n'));
+  const pr=St.proteinPrices();if(pr.length)L.push('What I pay per 30 g of protein:\n'+pr.map(x=>`- ${St.buyKind(x.cat).name}: ${cur}${x.per30.toFixed(2)}`).join('\n'));
+  if(S.settings.budget)L.push(`Monthly budget: ${cur}${S.settings.budget}.`);
+  if(topic==='food'){const m={};S.entries.slice(-150).forEach(e=>{m[e.name]=(m[e.name]||0)+1});const top=Object.entries(m).sort((a,b)=>b[1]-a[1]).slice(0,12).map(x=>x[0]);if(top.length)L.push('Foods I log most: '+top.join(', ')+'.')}}
+ return L.join('\n\n')}
+function askSheet(topic='train'){
+ let ai=AIS.find(x=>x[0]===S.settings.ai)||AIS[0];
+ sheet('Ask AI',`<div class="chips" role="radiogroup" aria-label="Topic">${ASK.map(([k,l])=>`<button type="button" class="chip" role="radio" aria-checked="${k===topic}" data-t="${k}">${l}</button>`).join('')}</div>
+  <label class="lbl" for="an">About you (optional)</label><input id="an" maxlength="200" value="${esc(S.settings.askNote||'')}" placeholder="Goal, injuries, allergies">
+  <label class="lbl" for="aq">Your question, ready to send. You can edit it.</label><textarea id="aq" rows="8"></textarea>
+  <p class="lbl">Send it to</p><div class="seg small" role="radiogroup" aria-label="AI app">${AIS.map(x=>`<button type="button" role="radio" aria-checked="${x===ai}" data-ai="${x[0]}">${x[1]}</button>`).join('')}</div>
+  <a class="btn hot wide" id="ago" href="${ai[2]}" target="_blank" rel="noopener noreferrer">Copy and open ${ai[1]}</a>
+  <p class="fine">Paste it into the chat and send. It uses your own account, and nothing is shared until you send it. Check with a doctor or pharmacist before new supplements if you take medication or have a health condition.</p>`,sh=>{
+  const q=sh.querySelector('#aq'),note=sh.querySelector('#an'),fill=()=>{q.value=askText(topic,note.value.trim())};fill();
+  sh.querySelectorAll('[data-t]').forEach(b=>b.onclick=()=>{topic=b.dataset.t;sh.querySelectorAll('[data-t]').forEach(y=>y.setAttribute('aria-checked',y===b));fill()});
+  sh.querySelectorAll('[data-ai]').forEach(b=>b.onclick=()=>{ai=AIS.find(x=>x[0]===b.dataset.ai);sh.querySelectorAll('[data-ai]').forEach(y=>y.setAttribute('aria-checked',y===b));const g=sh.querySelector('#ago');g.href=ai[2];g.textContent='Copy and open '+ai[1];S.settings.ai=ai[0];St.kv('settings',S.settings)});
+  let was=note.value.trim();note.oninput=()=>{const v=note.value.trim(),a='About me: '+was,i=was?q.value.indexOf(a):-1; // change only that line, so edits to the question stay
+   if(i>=0)q.value=q.value.slice(0,i)+(v?'About me: '+v:'')+q.value.slice(i+a.length);else if(v){const at=q.value.indexOf('\n\nHere is my data');q.value=at<0?q.value+'\n\nAbout me: '+v:q.value.slice(0,at)+'\n\nAbout me: '+v+q.value.slice(at)}
+   was=v;S.settings.askNote=v};
+  note.onchange=()=>St.kv('settings',S.settings);
+  sh.querySelector('#ago').onclick=e=>{let p;try{p=navigator.clipboard.writeText(q.value)}catch{}
+   if(!p){e.preventDefault();q.focus();q.select();toast('Copy the selected text, then open '+ai[1]);return}
+   p.then(()=>toast(`Copied. Paste it into ${ai[1]}.`),()=>{q.focus();q.select();toast('Copy was blocked. Copy the selected text yourself.')})};
+ })}
+
 function settingsSheet(){
  const s=S.settings,T=s.targets,inc=s.increments;
  const kinds=[['upper-bar','Upper-body barbell'],['lower-bar','Lower-body barbell'],['db','Dumbbell'],['machine','Machine / cable'],['iso','Isolation']];
- sheet('Settings',`<p class="lbl">Appearance</p><div class="seg small" role="radiogroup">${[['system','System'],['light','Light'],['dark','Dark']].map(([k,l])=>`<button type="button" role="radio" aria-checked="${s.theme===k}" data-theme="${k}">${l}</button>`).join('')}</div>
+ sheet('Settings',`<label class="toggle sw">Dark mode<input type="checkbox" role="switch" id="dk" ${s.theme==='dark'?'checked':''}></label>
  <p class="lbl">Units</p><div class="seg small" role="radiogroup">${[['kg','Kilograms'],['lb','Pounds']].map(([k,l])=>`<button type="button" role="radio" aria-checked="${s.units===k}" data-units="${k}">${l}</button>`).join('')}</div>
  <p class="lbl">Targets (editable starting points, not prescriptions)</p>
  <div class="grid2"><div><label class="lbl" for="tk">Training day kcal</label><input id="tk" inputmode="numeric" value="${T.train.kcal}"></div><div><label class="lbl" for="tp">Training day protein g</label><input id="tp" inputmode="numeric" value="${T.train.p}"></div><div><label class="lbl" for="rk">Rest day kcal</label><input id="rk" inputmode="numeric" value="${T.rest.kcal}"></div><div><label class="lbl" for="rp">Rest day protein g</label><input id="rp" inputmode="numeric" value="${T.rest.p}"></div><div><label class="lbl" for="wt">Sessions per week</label><input id="wt" inputmode="numeric" value="${s.weeklyTarget}"></div></div>
@@ -496,9 +542,8 @@ function settingsSheet(){
  <p class="fine">Restoring replaces everything on this device with the backup's contents, after you confirm.</p>
  <button type="button" class="btn ghost danger-t wide" data-reset>Reset all data…</button>
  <h3 class="sub-h">Install on iPhone</h3><ol class="steps"><li>Open this page in <b>Safari</b>.</li><li>Tap <b>Share</b> (square with arrow).</li><li>Choose <b>Add to Home Screen</b>, then <b>Add</b>.</li></ol><p class="fine">After the first load it works offline. Rest-timer alerts only sound while the app is open; it can't send notifications in the background.</p>
- <p class="fine">${esc(D.APP_NAME)} · data schema v1 · no accounts, no tracking, nothing leaves your phone.</p>`,sh=>{
+ <p class="fine">${esc(D.APP_NAME)} · data schema v1 · no accounts, no tracking. Your data stays on this device unless you share it yourself.</p>`,sh=>{
   sh.addEventListener('click',async e=>{const b=e.target.closest('button');if(!b)return;
-   if(b.dataset.theme){s.theme=b.dataset.theme;applyTheme();sh.querySelectorAll('[data-theme]').forEach(x=>x.setAttribute('aria-checked',x.dataset.theme===s.theme));await St.kv('settings',s);render()}
    if(b.dataset.units){s.units=b.dataset.units;await St.kv('settings',s);closeSheet();render();settingsSheet()}
    if('save' in b.dataset){const n=id=>St.num(sh.querySelector(id).value);const vals=[n('#tk'),n('#tp'),n('#rk'),n('#rp')];if(vals.some(v=>v==null||v<0||v>20000)){toast('Check the targets');return}
     s.targets={train:{kcal:vals[0],p:vals[1]},rest:{kcal:vals[2],p:vals[3]}};const wt=Math.round(n('#wt'));s.weeklyTarget=wt>=1&&wt<=14?wt:3;
@@ -507,6 +552,7 @@ function settingsSheet(){
    if('export' in b.dataset)await backup();
    if('copy' in b.dataset){try{await navigator.clipboard.writeText(JSON.stringify(await St.exportData()));await backedUp();toast('Backup copied. Paste it into Notes to keep it.')}catch{toast('Copy was blocked. Use Export instead.')}}
    if('reset' in b.dataset){if(!await confirmSheet('Reset all data?','This deletes every workout, food entry, weight and setting on this device. Type RESET to confirm.','Delete everything',true,'<input data-gate aria-label="Type RESET" placeholder="RESET" autocomplete="off">'))return;await St.resetAll();applyTheme();route='today';location.hash='#today';render();toast('All data reset')}});
+  sh.querySelector('#dk').onchange=e=>setDark(e.target.checked);
   sh.querySelector('#imp').onchange=async e=>{const file=e.target.files[0];if(!file)return;let b;try{b=JSON.parse(await file.text())}catch{toast('That file is not valid JSON. Nothing was changed.');return}
    const errs=St.validateBackup(b);if(errs.length){sheet('Can’t restore this file',`<p class="lede">Nothing was changed.</p><ul>${errs.map(x=>`<li>${esc(x)}</li>`).join('')}</ul>`);return}
    const d=b.data;if(!await confirmSheet('Restore this backup?',`From ${esc(new Date(b.exportedAt).toLocaleString())}: ${(d.sessions||[]).length} workouts, ${(d.entries||[]).length} food entries, ${(d.weights||[]).length} weights. Everything currently on this device will be replaced.`,'Replace and restore',true))return;
@@ -524,10 +570,11 @@ async function keepAwake(){const want=!!S.active&&!S.active.pausedAt&&S.settings
  if(!want){if(wake){const w=wake;wake=null;try{await w.release()}catch{}}return}
  if(wake||waking||!navigator.wakeLock)return;waking=true;try{const w=await navigator.wakeLock.request('screen');wake=w;w.addEventListener('release',()=>{if(wake===w)wake=null})}catch{}waking=false;
  if(wake&&(!S.active||S.active.pausedAt))keepAwake()}
-function applyTheme(){const t=S.settings.theme;try{localStorage.setItem('form-theme',JSON.stringify(t))}catch{}if(t==='light'||t==='dark')document.documentElement.dataset.theme=t;else delete document.documentElement.dataset.theme;
+async function setDark(on){S.settings.theme=on?'dark':'light';applyTheme();await St.kv('settings',S.settings);render()}
+$('#rail-dark').addEventListener('change',e=>setDark(e.target.checked));$('#rail-set').addEventListener('click',()=>settingsSheet());$('#rail-ask').addEventListener('click',()=>askSheet('train'));
+function applyTheme(){const t=S.settings.theme;try{localStorage.setItem('form-theme',JSON.stringify(t))}catch{}document.documentElement.dataset.theme=t==='dark'?'dark':'light';$('#rail-dark').checked=t==='dark';
  themeColor()}
-function themeColor(){const t=S.settings.theme,dark=t==='dark'||(t==='system'&&matchMedia('(prefers-color-scheme: dark)').matches);document.querySelector('meta[name=theme-color]').content=focusOn?'#48212e':dark?'#1d1418':'#f6f2e9'}
-matchMedia('(prefers-color-scheme: dark)').addEventListener('change',()=>{applyTheme();render()});
+function themeColor(){const t=S.settings.theme,dark=t==='dark';document.querySelector('meta[name=theme-color]').content=focusOn?'#48212e':dark?'#3a2c34':'#f6f2e9'}
 
 /* ---------- rest timer (timestamp based) ---------- */
 function timerLeft(){const t=S.timer;if(!t)return 0;return t.paused?t.left:(t.endAt-Date.now())/1000}
@@ -557,7 +604,7 @@ async function act(a,b){
  case'go-train':return go('train');case'go-food':foodDate=St.ymd();foodTab='diary';return go('food');case'go-supps':foodTab='supps';return go('food');
  case'ftab':foodTab=b.dataset.k;if(foodTab==='spend')spendMonth=St.ymd().slice(0,7);return render();
  case'supp-tick':{const x=St.suppById(b.dataset.id),y=scrollY;const on=await St.toggleSupp(x.id,St.ymd());buzz();render();scrollTo(0,y);const f=view.querySelector(`.tick[data-id="${CSS.escape(x.id)}"]`);if(f)f.focus({preventScroll:true});return toast(on?`${x.name} taken`:`${x.name} unticked`)}
- case'supp-edit':return suppSheet(St.suppById(b.dataset.id));case'supp-new':return suppSheet();
+ case'supp-edit':return suppSheet(St.suppById(b.dataset.id));case'supp-new':return suppSheet();case'ask':return askSheet(b.dataset.k);
  case'buy-new':return buySheet();case'buy-edit':return buySheet(S.buys.find(x=>x.id===b.dataset.id));case'budget':return budgetSheet();
  case'mon':{const d=St.pd(spendMonth+'-01');d.setMonth(d.getMonth()+(+b.dataset.n));const k=St.ymd(d).slice(0,7),n=St.ymd().slice(0,7);spendMonth=k>n?n:k;return render()}
  case'backup':return backup();case'backup-later':S.settings.backupSnooze=Date.now()+7*St.DAY;await St.kv('settings',S.settings);return render();case'go-progress':return go('progress');

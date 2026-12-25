@@ -107,7 +107,7 @@ const BUYS=[
  {id:'fish',name:'Fish',group:'Fish',amt:'mass',food:'salmon-raw',color:'blue'},
  {id:'other',name:'Other',group:'Other',amt:null,color:'stone'},
 ];
-const SETTINGS={currency:'$',budget:null,awake:true,schema:1,units:'kg',theme:'system',weeklyTarget:3,sound:true,vibrate:true,
+const SETTINGS={currency:'$',budget:null,awake:true,schema:1,units:'kg',theme:'light',weeklyTarget:3,sound:true,vibrate:true,
  targets:{train:{kcal:2400,p:180},rest:{kcal:2250,p:160}},increments:INCREMENTS,mealSplit:{breakfast:.3,lunch:.3,dinner:.3,snacks:.1}};
 window.FORM_DEFAULTS={APP_NAME,EXERCISES,PROGRAM,FOODS,TEMPLATE,SHAKE,SUPPS,BUYS,SETTINGS};
 })();
