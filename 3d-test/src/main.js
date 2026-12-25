@@ -15,14 +15,23 @@ const ROLES={
  primary:['vastus_lateralis','vastus_medialis','rectus_femoris','gluteus_maximus'],
  secondary:['adductor_magnus','biceps_femoris_long_head','semitendinosus','semimembranosus','soleus'],
  stabilizer:['rectus_abdominis','external_oblique','gluteus_medius','gastrocnemius_medial_head','gastrocnemius_lateral_head','trapezius_middle']};
+// The list shows one name per muscle group. Tapping the body still names the single part.
+const GROUPS={
+ quads:['Quads','Front of the thigh. They straighten the knee, which drives you up out of the squat.',['vastus_lateralis','vastus_medialis','rectus_femoris']],
+ hamstrings:['Hamstrings','Back of the thigh. They extend the hip and bend the knee.',['biceps_femoris_long_head','semitendinosus','semimembranosus']],
+ calves:['Calves','Back of the lower leg. They point the foot down and assist knee bending.',['gastrocnemius_medial_head','gastrocnemius_lateral_head']]};
+const SHORT={adductor_magnus:'Inner thigh',rectus_abdominis:'Abs',external_oblique:'Obliques',trapezius_middle:'Mid traps'};
+const groupOf=id=>Object.keys(GROUPS).find(k=>GROUPS[k][2].includes(id))||id;
+const isPicked=id=>picked===id||!!GROUPS[picked]&&GROUPS[picked][2].includes(id);
 const LABEL={primary:'Primary',secondary:'Secondary',stabilizer:'Stabilizer'};
 const COLOR={primary:new Color('#d02a1c'),secondary:new Color('#ee8a52'),stabilizer:new Color('#5b86bd')},PICKED=new Color('#0f8f86');
-const roleOf=id=>Object.keys(ROLES).find(k=>ROLES[k].includes(id))||null;
+const roleOf=id=>Object.keys(ROLES).find(k=>ROLES[k].includes(GROUPS[id]?GROUPS[id][2][0]:id))||null;
 const base=id=>id.replace(/_(left|right)$/,'');
 // Share of the clip (0 to 1) at which each phase ends.
 const PHASES=[[.4333,'Lowering','Breathe in, brace, then sit down between your hips.'],[.5333,'Bottom','Stay tight. Heels down, knees in line with your toes.'],[.8667,'Rising','Push the floor away. Breathe out near the top.'],[1.01,'Standing','Reset your breath before the next rep.']];
 
-let mode='work',picked=null,playing=!matchMedia('(prefers-reduced-motion: reduce)').matches,speed=1,time=0,dirty=true,dead=false,DATA={};
+const SPEED=.7; // one calm pace for the whole rep
+let mode='work',picked=null,playing=!matchMedia('(prefers-reduced-motion: reduce)').matches,time=0,dirty=true,dead=false,DATA={};
 const stage=$('#stage'),canvas=$('#view');
 
 function fail(e){console.error(e);dead=true;document.body.classList.add('failed');$('#status').textContent='The 3D view could not start here, so this is a still picture.';$('#ran').textContent='3D did not start: '+(e&&e.message||e)}
@@ -97,7 +106,7 @@ function holdBar(){
 }
 
 function paint(){for(const m of muscles){const r=roleOf(m.base),mat=m.mesh.material;
-  if(picked===m.base)applyMuscleState(mat,{color:PICKED,tint:.92,glow:.05,rim:.04});
+  if(isPicked(m.base))applyMuscleState(mat,{color:PICKED,tint:.92,glow:.05,rim:.04});
   else if(mode==='all')applyMuscleState(mat,{dim:0,rim:.04});
   else if(r)applyMuscleState(mat,{color:COLOR[r],tint:.9,glow:.05,rim:.04});
   else applyMuscleState(mat,{dim:1,rim:.04})}dirty=true}
@@ -119,16 +128,16 @@ function pickAt(x,y){const r=canvas.getBoundingClientRect(),t=new WebGLRenderTar
  renderer.setRenderTarget(null);renderer.setClearColor(0,0);camera.clearViewOffset();renderer.toneMapping=tm;scene.environment=env;shadow.visible=bar.visible=true;for(const [n,m] of keep)n.material=m;t.dispose();dirty=true;
  const m=muscles[(px[0]<<16|px[1]<<8|px[2])-1];return m?m.base:null}
 
-function choose(id){picked=id===picked?null:id;const d=picked&&DATA[picked],r=picked&&roleOf(picked);
+function choose(id){picked=id===picked?null:id;const g=GROUPS[picked],d=g?[g[0],g[2].map(k=>DATA[k][1]).join(', '),g[1]]:picked&&DATA[picked],r=picked&&roleOf(picked);
  $('#info').hidden=$('#label').hidden=!d;if(d)$('#label').textContent=d[0]+(r?' · '+LABEL[r]:'');if(d){$('#m-name').textContent=d[0];$('#m-full').textContent=d[1]===d[0]?'':d[1];$('#m-role').textContent=r?LABEL[r]+' in this squat (expected)':'Not a main muscle in this squat';$('#m-role').dataset.r=r||'';$('#m-text').textContent=d[2]}
- $$('#lists button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.id===picked));if(!dead)paint()}
-function lists(){for(const r in ROLES){const ul=$('#l-'+r);for(const id of ROLES[r]){if(!DATA[id])continue;const li=document.createElement('li'),b=document.createElement('button');b.type='button';b.textContent=DATA[id][0];b.dataset.id=id;b.setAttribute('aria-pressed','false');b.onclick=()=>{choose(id);if(picked)$('#info').scrollIntoView({block:'nearest'})};li.append(b);ul.append(li)}}}
+ $$('#lists button').forEach(b=>b.setAttribute('aria-pressed',!!picked&&b.dataset.id===groupOf(picked)));if(!dead)paint()}
+function lists(){for(const r in ROLES){const ul=$('#l-'+r);for(const id of new Set(ROLES[r].map(groupOf))){if(!GROUPS[id]&&!DATA[id])continue;const li=document.createElement('li'),b=document.createElement('button');b.type='button';b.textContent=GROUPS[id]?GROUPS[id][0]:SHORT[id]||DATA[id][0];b.dataset.id=id;b.setAttribute('aria-pressed','false');b.onclick=()=>{choose(id);if(picked)$('#info').scrollIntoView({block:'nearest'})};li.append(b);ul.append(li)}}}
 
 function setPlay(p){playing=p;$('#play').textContent=p?'Pause':'Play';dirty=true}
 const seg=(sel,fn)=>$$(sel+' button').forEach(b=>b.onclick=()=>{$$(sel+' button').forEach(o=>o.setAttribute('aria-pressed',o===b));fn(b.dataset.v)});
 function wire(){
  $('#play').onclick=()=>setPlay(!playing);$('#scrub').oninput=e=>{setPlay(false);time=e.target.value/1000*clipLen;pose()};
- seg('#mode',v=>{mode=v;document.body.dataset.mode=v;paint()});seg('#speed',v=>speed=+v);
+ seg('#mode',v=>{mode=v;document.body.dataset.mode=v;paint()});
  $$('#views button').forEach(b=>b.onclick=()=>look(+b.dataset.v));$('#close').onclick=()=>choose(null);
  let d=null,many=false;canvas.addEventListener('pointerdown',e=>{many=!e.isPrimary;d=[e.clientX,e.clientY,e.timeStamp]});
  canvas.addEventListener('pointerup',e=>{if(!d||many||!e.isPrimary)return;if(Math.hypot(e.clientX-d[0],e.clientY-d[1])<8&&e.timeStamp-d[2]<500){const id=pickAt(e.clientX,e.clientY);if(id)choose(id===picked?picked:id);else choose(null)}d=null});
@@ -144,7 +153,7 @@ function report(){const f=Math.round(1000*fr.length/fr.reduce((a,b)=>a+b)),sl=Ma
  if(f<40&&++low>=2&&renderer.getPixelRatio()>1){renderer.setPixelRatio(Math.max(1,renderer.getPixelRatio()-.5));resize();low=0}
  shown=`${f} frames a second · slowest frame ${sl} ms · ready in ${loadS.toFixed(1)} s · sharpness ${renderer.getPixelRatio()}×`;$('#ran').textContent=shown}
 function tick(now){if(dead)return;requestAnimationFrame(tick);const raw=now-last,dt=Math.min(raw,100);last=now;
- if(playing&&!document.hidden){time=(time+dt/1000*speed)%clipLen;pose();if(raw>0&&raw<1500)fr.push(raw);if(fr.length>=90||fr.reduce((a,b)=>a+b,0)>3000)report()}
+ if(playing&&!document.hidden){time=(time+dt/1000*SPEED)%clipLen;pose();if(raw>0&&raw<1500)fr.push(raw);if(fr.length>=90||fr.reduce((a,b)=>a+b,0)>3000)report()}
  controls.update();if(!dirty)return;dirty=false;rig.rotation.y=controls.getAzimuthalAngle();seeThrough();renderer.render(scene,camera)}
 
 async function start(){
