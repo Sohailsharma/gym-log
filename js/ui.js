@@ -64,7 +64,7 @@ function barSVG(kg,before){
 
 /* ---------- charts (inline SVG, fixed viewBox) ---------- */
 function lineChart(pts,{fmt=v=>v,trend=false,goal=null,unit=''}={}){
- const W=340,H=170,pl=36,pr=14,pt=18,pb=24;if(!pts.length)return'';
+ const W=340,H=170,pl=36,pr=pts.length>1?48:14,pt=18,pb=24;if(!pts.length)return'';
  const ys=pts.map(p=>p.y).concat(goal!=null?[goal]:[]);let lo=Math.min(...ys),hi=Math.max(...ys);if(hi-lo<1){lo-=1;hi+=1}const pad=(hi-lo)*.15;lo-=pad;hi+=pad;
  const t0=pts[0].x,t1=pts[pts.length-1].x,X=t=>pts.length===1?(pl+W-pr)/2:pl+(t-t0)/(t1-t0||1)*(W-pl-pr),Y=v=>pt+(hi-v)/(hi-lo)*(H-pt-pb);
  let s=`<svg class="chart" viewBox="0 0 ${W} ${H}" role="img">`;
@@ -73,7 +73,7 @@ function lineChart(pts,{fmt=v=>v,trend=false,goal=null,unit=''}={}){
  if(pts.length>1)s+=`<polyline class="ln" points="${pts.map(p=>X(p.x)+','+Y(p.y)).join(' ')}"/>`;
  if(trend&&pts.length>=5){const tr=pts.map((p,i)=>{const w=pts.slice(Math.max(0,i-6),i+1);return{x:p.x,y:w.reduce((a,q)=>a+q.y,0)/w.length}});s+=`<polyline class="tr" points="${tr.map(p=>X(p.x)+','+Y(p.y)).join(' ')}"/>`}
  s+=pts.map((p,i)=>`<circle cx="${X(p.x)}" cy="${Y(p.y)}" r="${i===pts.length-1?4.5:3}" class="${i===pts.length-1?'pt last':'pt'}"><title>${esc(p.label||'')}</title></circle>`).join('');
- const L=pts[pts.length-1];s+=`<text x="${X(L.x)}" y="${Y(L.y)-10}" text-anchor="${pts.length===1?'middle':'end'}" class="lab">${esc(fmt(L.y))}${unit}</text>`;
+ const L=pts[pts.length-1];s+=`<text x="${X(L.x)+(pts.length>1?9:0)}" y="${Y(L.y)+(pts.length>1?6:-10)}" text-anchor="${pts.length===1?'middle':'start'}" class="lab">${esc(fmt(L.y))}${unit}</text>`;
  const dl=t=>esc(new Date(t).toLocaleDateString(undefined,{day:'numeric',month:'short'}));
  s+=`<text x="${X(t0)}" y="${H-6}" text-anchor="${pts.length===1?'middle':'start'}">${dl(t0)}</text>`;if(pts.length>1)s+=`<text x="${X(t1)}" y="${H-6}" text-anchor="end">${dl(t1)}</text>`;
  return s+'</svg>'}
@@ -81,7 +81,7 @@ function bars(items,{goal=null,max=null,fmt=v=>Math.round(v)}={}){ // items:[{la
  const mx=max||Math.max(1,goal||0,...items.map(i=>i.v))*1.1;
  return`<div class="bars" style="--n:${items.length}">${goal!=null?`<span class="bgoal" style="bottom:calc(22px + ${goal/mx*100}% * .72)"></span>`:''}${items.map(i=>`<div class="bc ${i.hl?'hl':''} ${goal!=null&&i.v>=goal?'hit':''}"><span class="bv">${i.v?esc(fmt(i.v)):''}</span><i style="height:${Math.max(2,i.v/mx*72)}%"></i><span class="bl">${esc(i.label)}</span></div>`).join('')}</div>`}
 // how much is left today; the bar fills with what has been eaten
-const leftNum=(v,goal,unit,name,cls)=>{const l=Math.round(goal-v),over=l<0;return`<div class="left ${cls}"><strong>${Math.abs(l).toLocaleString()}${unit?`<small>${unit}</small>`:''}</strong><p>${name} ${over?'over':'left of'} ${Math.round(goal).toLocaleString()}</p><div class="track" aria-hidden="true"><i style="width:${Math.min(100,goal?v/goal*100:0)}%"></i></div></div>`};
+const leftNum=(v,goal,unit,name,cls,short)=>{const l=Math.round(goal-v),over=l<0;return`<div class="left ${cls}"><strong>${Math.abs(l).toLocaleString()}${unit?`<small>${unit}</small>`:''}</strong><p>${name} ${over?'over':'left'}${short?'':`${over?'':' of'} ${Math.round(goal).toLocaleString()}`}</p><div class="track" aria-hidden="true"><i style="width:${Math.min(100,goal?v/goal*100:0)}%"></i></div></div>`};
 
 /* ---------- week model ---------- */
 function weekModel(){
@@ -114,18 +114,18 @@ function vToday(){
  else if(doneToday.length){const s=doneToday[0];
   main=wkHead(s.day,'Done for today',esc(s.title||'Workout '+s.day),'done')+stats(s)+`<p class="lede">Next time: <b>${esc(nd.id)}, ${esc(nd.title)}</b></p>`}
  else{const exs=planOf(nd);const est=Math.round(exs.reduce((a,e)=>a+e.sets*((+e.rest||60)+45),0)/300)*5;const rest=anyPlan&&!planned;
-  const lead=exs.find(e=>isBar(e)&&nextW(e.id)!=null)||exs.find(isBar);const show=moreEx?exs:exs.slice(0,5);
+  const lead=exs.find(e=>isBar(e)&&nextW(e.id)!=null)||exs.find(isBar);const show=moreEx?exs:exs.slice(0,4);
   main=wkHead(nd.id,nd.title,`${exs.length} exercises, about ${est} min`)+(lead?barBlock(nextW(lead.id),lead):'')
-   +`<ul class="plan">${show.map(e=>{const kg=nextW(e.id);return`<li><b>${esc(e.name)}</b><span>${e.sets} × ${e.lo}–${e.hi}</span>${kg!=null?`<em>${U.show(kg)} ${U.label()}</em>`:''}</li>`}).join('')}</ul>${exs.length>5?`<button type="button" class="link quiet" data-a="more-ex" aria-expanded="${moreEx}">${moreEx?'Show fewer':`${exs.length-5} more`}</button>`:''}
+   +`<ul class="plan">${show.map(e=>{const kg=nextW(e.id);return`<li><b>${esc(e.name)}</b><span>${e.sets} × ${e.lo}–${e.hi}</span>${kg!=null?`<em>${U.show(kg)} ${U.label()}</em>`:''}</li>`}).join('')}</ul>${exs.length>4?`<button type="button" class="link quiet" data-a="more-ex" aria-expanded="${moreEx}">${moreEx?'Show fewer':`${exs.length-4} more`}</button>`:''}
    <button type="button" class="btn big hot wide" data-a="start" data-d="${esc(nd.id)}">Start workout ${esc(nd.id)}</button>${rest?`<p class="fine">No workout planned today. ${esc(nd.id)} stays next until you train.</p>`:''}`}
  const last=S.sessions[0];
  const prog=(()=>{const out=[];for(const s of S.sessions.slice(0,6))for(const it of s.items){if(out.find(o=>o.ex===it.ex))continue;const h=St.history(it.ex);if(h.length<2)continue;const a=St.bestOf(h[h.length-1].it),b=St.bestOf(h[0].it);if(a&&b&&b.w!=null&&a.w!=null)out.push({ex:it.ex,from:a.w,to:b.w})}return out.slice(0,3)})();
  return`<header class="hd"><p class="meta">${esc(new Date().toLocaleDateString(undefined,{weekday:'long',day:'numeric',month:'long'}))}</p><button type="button" class="icon-btn" data-a="settings" aria-label="Settings">${GEAR}</button></header>
  ${S.migrated&&!S.migratedSeen?`<div class="note">Your earlier logs came across: ${S.migrated.sessions} workouts and ${S.migrated.entries} food entries. <button type="button" class="link" data-a="mig-ok">OK</button></div>`:''}
+ <button type="button" class="lefts mini" data-a="go-food" aria-label="Open food diary">${leftNum(tt.p,tg.p,'g','protein','prot',1)}${leftNum(tt.kcal,tg.kcal,'','kcal','kcal',1)}</button>
  <div class="cols"><section>${main}</section>
  <div><section class="row-s"><p><b>${w.count} of ${w.target}</b> this week</p><div class="dots" role="list">${w.days.map(x=>`<i role="listitem" class="${x.state} ${x.today?'today':''}" aria-label="${esc(x.d.toLocaleDateString(undefined,{weekday:'long'}))}${x.state==='done'?', trained':x.state==='plan'?', planned':''}">${esc(x.letter?x.letter[0]:'')}</i>`).join('')}</div></section>
- <section class="fuel"><button type="button" class="lefts" data-a="go-food" aria-label="Open food diary">${leftNum(tt.p,tg.p,'g','protein','prot')}${leftNum(tt.kcal,tg.kcal,'','kcal','kcal')}</button>
-  <div class="row2"><button type="button" class="btn" data-a="go-food">Add food</button><button type="button" class="btn ghost" data-a="weigh">Log weight</button></div></section>
+ <section class="fuel"><div class="row2 flush"><button type="button" class="btn" data-a="go-food">Add food</button><button type="button" class="btn ghost" data-a="weigh">Log weight</button></div></section>
  ${last&&!doneToday.length||prog.length?`<section class="panel"><div class="ph"><h2>Lately</h2><button type="button" class="link" data-a="go-progress">Progress</button></div>
   ${last&&!doneToday.length?`<div class="li"><div class="sp"><b>${esc(last.day)}, ${esc(last.title||'Workout')}</b><p class="fine">${fmtDate(last.date)}, ${St.sessionSets(last)} sets, ${dur(St.sessionDuration(last))}</p></div></div>`:''}
   ${prog.map(p=>{const ex=St.exById(p.ex);const d=p.to-p.from;return`<div class="li"><div class="sp"><b>${esc(ex.name)}</b><p class="fine">${U.show(p.from)} to ${U.show(p.to)} ${U.label()}</p></div><span class="delta ${d>0?'up':''}">${d>0?'+':d<0?'−':''}${U.show(Math.abs(d))}</span></div>`}).join('')}</section>`:''}

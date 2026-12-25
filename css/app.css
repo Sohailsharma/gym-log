@@ -113,6 +113,11 @@ main{max-width:600px;margin:0 auto;padding:calc(8px + env(safe-area-inset-top)) 
 .track{height:8px;border-radius:4px;background:var(--surface2);overflow:hidden}
 .track i{display:block;height:100%;background:var(--ink)}.prot .track i{background:var(--brand)}
 
+/* the same, small, above the workout on Today */
+.mini{grid-template-columns:1fr 1fr;margin-bottom:14px;padding-bottom:14px;border-bottom:1px solid var(--line)}
+.mini .left{display:grid;grid-template-columns:auto 1fr;align-items:baseline;column-gap:8px}
+.mini .left strong{font-size:30px}.mini .left p{margin:0;white-space:nowrap;font-size:14px}.mini .track{grid-column:1/-1;height:5px;margin-top:6px}
+
 /* week planner */
 .week{display:grid;grid-template-columns:repeat(7,1fr);gap:4px}
 .wd{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;border-radius:12px;border:1.5px solid transparent;background:var(--surface2);min-height:60px;padding:0}
@@ -251,7 +256,7 @@ body.has-timer #toast{bottom:calc(var(--tabh) + env(safe-area-inset-bottom) + 13
 .focus #toast,.focus body.has-timer #toast{bottom:auto;top:calc(6px + env(safe-area-inset-top));white-space:nowrap}
 
 /* tab bar */
-.tabs{position:fixed;left:0;right:0;bottom:0;z-index:50;display:grid;grid-template-columns:repeat(4,1fr);background:color-mix(in srgb,var(--bg) 86%,transparent);backdrop-filter:blur(18px) saturate(1.3);-webkit-backdrop-filter:blur(18px) saturate(1.3);border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom)}
+.tabs{position:fixed;left:0;right:0;bottom:0;z-index:50;display:grid;grid-template-columns:repeat(4,1fr);background:var(--bg);border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom)}
 .tabs a{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;height:var(--tabh);color:var(--mut);text-decoration:none;font-size:11px;font-weight:700;letter-spacing:.04em;position:relative}
 .tabs svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
 .tabs a.on{color:var(--ink)}.tabs a.on::before{content:"";position:absolute;top:0;width:28px;height:3px;border-radius:0 0 4px 4px;background:var(--hot)}
@@ -272,3 +277,5 @@ body.has-timer #toast{bottom:calc(var(--tabh) + env(safe-area-inset-bottom) + 13
 }
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{transition:none!important;animation:none!important;scroll-behavior:auto!important}}
 .stats+.panel{border-top:0;padding-top:0}
+.row2.flush{margin-top:0}
+@media (max-width:359px){.mini{gap:14px}.mini .left{column-gap:5px}.mini .left strong{font-size:26px}.mini .left p{font-size:13px}}
