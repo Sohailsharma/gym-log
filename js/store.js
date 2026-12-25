@@ -50,6 +50,7 @@ async function load(){
  S.settings=Object.assign(clone(D.SETTINGS),g('settings')||{});
  S.settings.targets=Object.assign(clone(D.SETTINGS.targets),S.settings.targets||{});
  S.settings.increments=Object.assign(clone(D.SETTINGS.increments),S.settings.increments||{});
+ if(S.settings.theme!=='dark')S.settings.theme='light'; // always light unless dark was picked in Settings
  S.program=g('program')||clone(D.PROGRAM);
  S.exOverrides=g('exOverrides')||{};S.customEx=g('customEx')||[];S.prog=g('prog')||{};
  S.active=g('active')||null;S.timer=g('timer')||null;S.plan=g('plan')||{};S.dayTypes=g('dayTypes')||{};
