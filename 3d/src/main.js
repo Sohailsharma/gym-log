@@ -1,4 +1,4 @@
-// FORM 3D test: one body, one back squat. Bundled with esbuild into ../viewer.js (see ../README.md).
+// FORM in 3D: one body, one back squat. Bundled with esbuild into ../viewer.js (see ../README.md).
 import {WebGLRenderer,Scene,PerspectiveCamera,Color,Vector2,Vector3,Vector4,Quaternion,Matrix4,Group,Mesh,CylinderGeometry,PlaneGeometry,MeshStandardMaterial,MeshBasicMaterial,ShaderMaterial,DirectionalLight,HemisphereLight,PMREMGenerator,NeutralToneMapping,AnimationMixer,WebGLRenderTarget,NoColorSpace} from 'three';
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
 import {OrbitControls} from 'three/addons/controls/OrbitControls.js';
@@ -17,8 +17,8 @@ const ROLES={
  stabilizer:['rectus_abdominis','external_oblique','gluteus_medius','gastrocnemius_medial_head','gastrocnemius_lateral_head','trapezius_middle']};
 // The list shows one name per muscle group. Tapping the body still names the single part.
 const GROUPS={
- quads:['Quads','Front of the thigh. They straighten the knee, which drives you up out of the squat.',['vastus_lateralis','vastus_medialis','rectus_femoris']],
- hamstrings:['Hamstrings','Back of the thigh. They extend the hip and bend the knee.',['biceps_femoris_long_head','semitendinosus','semimembranosus']],
+ quads:['Quads','Front of the thigh. They straighten the knee, which drives you up out of the squat. Studies disagree on how much the centre one gains from squats.',['vastus_lateralis','vastus_medialis','rectus_femoris']],
+ hamstrings:['Hamstrings','Back of the thigh. They extend the hip and bend the knee. In squats they mostly assist: a 10-week MRI study found no growth in them.',['biceps_femoris_long_head','semitendinosus','semimembranosus']],
  calves:['Calves','Back of the lower leg. They point the foot down and assist knee bending.',['gastrocnemius_medial_head','gastrocnemius_lateral_head']]};
 const SHORT={adductor_magnus:'Inner thigh',rectus_abdominis:'Abs',external_oblique:'Obliques',trapezius_middle:'Mid traps'};
 const groupOf=id=>Object.keys(GROUPS).find(k=>GROUPS[k][2].includes(id))||id;
@@ -112,9 +112,22 @@ function paint(){for(const m of muscles){const r=roleOf(m.base),mat=m.mesh.mater
   else applyMuscleState(mat,{dim:1,rim:.04})}dirty=true}
 
 // The mixer only writes a bone when the clip's value changes. balance() turns these bones afterwards, so put the clip's own pose back first or the lean adds up frame after frame.
-const LEAN=['Spine','Spine1','Neck'],clean={};
-function clipPose(t){for(const n of LEAN)if(clean[n])B[n].quaternion.copy(clean[n]);mixer.setTime(t);for(const n of LEAN)(clean[n]??=Q()).copy(B[n].quaternion)}
-function pose(){const f=time/clipLen;clipPose(Math.min(time,clipLen-.0001));root.updateMatrixWorld(true);holdBar();
+const TURNED=['Spine','Spine1','Neck','LeftUpLeg','LeftLeg','LeftFoot','RightUpLeg','RightLeg','RightFoot'],clean={};let hips0;
+function clipPose(t){for(const n of TURNED)if(clean[n])B[n].quaternion.copy(clean[n]);if(hips0)B.Hips.position.copy(hips0);mixer.setTime(t);for(const n of TURNED)(clean[n]??=Q()).copy(B[n].quaternion);(hips0??=V()).copy(B.Hips.position)}
+// The clip stops short of standing tall and a little above parallel. Stretch the hips' travel at both ends and solve the legs again with the feet where they were.
+const TALL=174,DEEPER=.045;let range;
+function hipY(){return (wp(B.LeftUpLeg,V()).y+wp(B.RightUpLeg,V()).y)/2}
+function findRange(){let lo=9,hi=-9;for(let i=0;i<=60;i++){clipPose(clipLen*i/60*.999);root.updateMatrixWorld(true);const y=hipY();lo=Math.min(lo,y);hi=Math.max(hi,y)}
+ clipPose(0);root.updateMatrixWorld(true);const H=wp(B.LeftUpLeg,V()),K=wp(B.LeftLeg,V()),A=wp(B.LeftFoot,V()),a=H.distanceTo(K),b=K.distanceTo(A),d=Math.sqrt(a*a+b*b-2*a*b*Math.cos(TALL*Math.PI/180)),flat=Math.hypot(H.x-A.x,H.z-A.z);
+ range=[lo,hi,Math.sqrt(d*d-flat*flat)+A.y-H.y]}
+function legs(){const [lo,hi,up]=range,k=(hipY()-lo)/(hi-lo),dy=-DEEPER+(up+DEEPER)*k,old={};
+ for(const s of ['Left','Right'])old[s]=[wp(B[s+'UpLeg'],V()),wp(B[s+'Leg'],V()),wp(B[s+'Foot'],V()),B[s+'Foot'].getWorldQuaternion(Q())];
+ const h=wp(B.Hips,V());h.y+=dy;B.Hips.position.copy(B.Hips.parent.worldToLocal(h));B.Hips.updateMatrixWorld(true);
+ for(const s of ['Left','Right']){const [H0,K0,A,q]=old[s],l1=H0.distanceTo(K0),l2=K0.distanceTo(A),H=wp(B[s+'UpLeg'],V()),u=A.clone().sub(H),d=Math.min(u.length(),(l1+l2)*.9995);u.normalize();
+  const pole=K0.clone().sub(H0);pole.addScaledVector(u,-pole.dot(u)).normalize();
+  const x=(l1*l1-l2*l2+d*d)/(2*d),K=H.clone().addScaledVector(u,x).addScaledVector(pole,Math.sqrt(Math.max(0,l1*l1-x*x)));
+  swing(B[s+'UpLeg'],wp(B[s+'Leg'],V()).sub(H),K.clone().sub(H));const k1=wp(B[s+'Leg'],V());swing(B[s+'Leg'],wp(B[s+'Foot'],V()).sub(k1),A.clone().sub(k1));setWorldQ(B[s+'Foot'],q)}}
+function pose(){const f=time/clipLen;clipPose(Math.min(time,clipLen-.0001));root.updateMatrixWorld(true);legs();holdBar();
  const p=PHASES.find(p=>f<p[0]);if($('#phase').textContent!==p[1]){$('#phase').textContent=p[1];$('#cue').textContent=p[2]}
  $('#scrub').value=Math.round(f*1000);$('#scrub').setAttribute('aria-valuetext',p[1]);dirty=true}
 
@@ -147,7 +160,7 @@ function wire(){
 
 // ---- drawing only when something changed, and a smoothness reading
 // From the side the plates would hide the body, so they fade.
-function seeThrough(){const k=Math.min(1,Math.max(0,(Math.abs(Math.sin(controls.getAzimuthalAngle()))-.72)/.2)),o=1-.88*k;for(const m of plates){m.opacity=o;if(m.transparent!==k>0){m.transparent=k>0;m.depthWrite=!m.transparent;m.needsUpdate=true}}}
+function seeThrough(){const k=Math.min(1,Math.max(0,(Math.abs(Math.sin(controls.getAzimuthalAngle()))-.72)/.2)),o=1-.94*k;for(const m of plates){m.opacity=o;if(m.transparent!==k>0){m.transparent=k>0;m.depthWrite=!m.transparent;m.needsUpdate=true}}}
 let last=0,fr=[],low=0,loadS=0,worst=0,shown='';
 function report(){const f=Math.round(1000*fr.length/fr.reduce((a,b)=>a+b)),sl=Math.round(Math.max(...fr));fr=[];
  if(f<40&&++low>=2&&renderer.getPixelRatio()>1){renderer.setPixelRatio(Math.max(1,renderer.getPixelRatio()-.5));resize();low=0}
@@ -162,13 +175,15 @@ async function start(){
   DATA=await names;lists();setup();const L=new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
   const [b,c]=await Promise.all([L.loadAsync('model/body.glb'),L.loadAsync('model/squat.glb')]);
   root=b.scene;scene.add(root);mixer=new AnimationMixer(root);mixer.clipAction(c.animations[0]).play();clipLen=c.animations[0].duration;
-  adopt();buildBar();wire();resize(true);paint();pose();setPlay(playing);
+  adopt();buildBar();findRange();wire();resize(true);paint();pose();setPlay(playing);
   renderer.render(scene,camera);loadS=(performance.now()-t0)/1000;$('#status').textContent='';document.body.classList.add('ready');$('#ran').textContent=`Ready in ${loadS.toFixed(1)} s. Press Play to measure smoothness.`;
   requestAnimationFrame(t=>{last=t;tick(t)});
  }catch(e){fail(e)}
 }
 // Free the graphics memory when leaving, and start clean when coming back.
-addEventListener('pagehide',()=>{if(renderer&&!dead){dead=true;scene.traverse(n=>{n.geometry&&n.geometry.dispose();n.material&&n.material.dispose()});renderer.dispose();renderer.forceContextLoss()}});
+const stop=()=>{if(renderer&&!dead){dead=true;scene.traverse(n=>{n.geometry&&n.geometry.dispose();n.material&&n.material.dispose()});renderer.dispose();renderer.forceContextLoss()}};
+addEventListener('pagehide',stop);
+addEventListener('keydown',e=>{if(e.key==='Escape'&&self!==top)parent.postMessage('form3d-close',location.origin)});
 addEventListener('pageshow',e=>{if(e.persisted)location.reload()});
-window.FORM3D={get state(){return{time,playing,mode,picked,calls:renderer.info.render.calls,tris:renderer.info.render.triangles}},at(t){setPlay(false);time=t*clipLen;pose()},look,B,wp:k=>wp(B[k],V()).toArray(),bar:()=>bar.position.toArray(),pickAt};
+window.FORM3D={get state(){return{time,playing,mode,picked,calls:renderer.info.render.calls,tris:renderer.info.render.triangles}},at(t){setPlay(false);time=t*clipLen;pose()},look,B,wp:k=>wp(B[k],V()).toArray(),bar:()=>bar.position.toArray(),pickAt,stop};
 start();

@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="robots" content="noindex">
+<meta name="theme-color" content="#F6F2E9">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' data: blob:; style-src 'self'; script-src 'self' 'wasm-unsafe-eval'; connect-src 'self' data: blob:; font-src 'self'; worker-src 'self' blob:">
+<title>Back squat in 3D · FORM</title>
+<link rel="stylesheet" href="style.css">
+<script src="theme.js"></script>
+</head>
+<body data-mode="work">
+<header><p class="tag">FORM in 3D</p><h1>Back squat</h1><div id="views" role="group" aria-label="Camera"><button type="button" data-v="0">Front</button><button type="button" data-v="1.571">Side</button><button type="button" data-v="3.1416">Back</button></div></header>
+<main>
+ <section class="see" aria-label="3D view">
+  <div id="stage">
+   <img id="still" src="still.jpg" alt="Muscle body in a back squat with the thighs in red">
+   <canvas id="view" tabindex="0" role="img" aria-label="Muscle body doing a barbell back squat. Use the left and right arrow keys to turn it."></canvas>
+   <p id="label" hidden aria-hidden="true"></p>
+   <p id="status" role="status">Loading the 3D body, about 3 MB…</p>
+  </div>
+  <div class="now"><b id="phase"></b><span id="cue"></span></div>
+  <div class="ctl">
+   <button type="button" id="play" class="pri">Play</button>
+   <input id="scrub" type="range" min="0" max="999" value="0" aria-label="Position in the rep">
+  </div>
+ </section>
+ <section class="tell" aria-label="Muscles">
+  <div id="mode" class="seg wide" role="group" aria-label="Colours"><button type="button" data-v="work" aria-pressed="true">Working muscles</button><button type="button" data-v="all" aria-pressed="false">All muscles</button></div>
+  <p class="hint">Drag to turn, pinch to zoom, tap a muscle.</p>
+  <div id="lists">
+   <section data-r="primary" aria-labelledby="h-primary"><h3 id="h-primary">Primary</h3><ul id="l-primary"></ul></section>
+   <section data-r="secondary" aria-labelledby="h-secondary"><h3 id="h-secondary">Secondary</h3><ul id="l-secondary"></ul></section>
+   <section data-r="stabilizer" aria-labelledby="h-stabilizer"><h3 id="h-stabilizer">Stabilizer</h3><ul id="l-stabilizer"></ul></section>
+  </div>
+  <div id="info" hidden aria-live="polite"><button type="button" id="close" aria-label="Close">×</button><h2 id="m-name"></h2><p id="m-full" class="fine"></p><p id="m-role"></p><p id="m-text"></p></div>
+  <p class="fine under">The lower back and deepest quad work too, but sit hidden under other muscles.</p>
+  <p class="note"><b>Expected roles, not measured activity.</b> The roles, muscle notes and movement haven't been checked by a physio or coach yet. Use it as a general guide, not as coaching.</p>
+  <details><summary>Credits and technical details</summary>
+  <p id="ran" class="fine">Waiting for the 3D view.</p>
+  <p class="fine credit">Adapted from <a href="https://github.com/cadenburleson/fitnit-anatomy">Fitnit Anatomy</a> by Caden Burleson, <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>: new colours, build, arm pose and barbell. BodyParts3D, © The Database Center for Life Science licensed under CC Attribution 4.0 International. <a href="LICENSES.txt">All licences</a>.</p>
+  </details>
+ </section>
+</main>
+<script type="module" src="viewer.js"></script>
+</body>
+</html>

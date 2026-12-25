@@ -42,6 +42,24 @@ function confirmSheet(title,text,action,danger,extra=''){return new Promise(res=
   $('#sheet .sh-bg').addEventListener('click',()=>{if(!done)res(false)},{once:true});
  })})}
 
+/* ---------- the 3D view: a separate page in a full-screen panel, so an open workout and its timer carry on underneath ---------- */
+const IN3D={'back-squat':'3d/index.html'};
+const btn3d=id=>IN3D[id]?`<button type="button" class="btn see3d" data-3d="${esc(id)}">See it in 3D</button>`:'';
+async function open3d(id){
+ if($('#three'))return;const from=document.activeElement,el=document.createElement('div');el.id='three';
+ el.setAttribute('role','dialog');el.setAttribute('aria-modal','true');el.setAttribute('aria-label',St.exById(id).name+' in 3D');
+ el.innerHTML='<div class="three-hd"><button type="button" class="btn sm ghost" data-back>← Back to FORM</button></div><p class="fine three-msg" role="status">Loading the 3D view…</p>';
+ const rest=[...document.body.children].filter(n=>!n.inert);document.body.append(el);rest.forEach(n=>n.inert=true);el.querySelector('[data-back]').focus({preventScroll:true});
+ const key=e=>{if(e.key==='Escape'){e.stopImmediatePropagation();close()}},msg=e=>{if(e.origin===location.origin&&e.data==='form3d-close')close()};
+ function close(){try{el.querySelector('iframe').contentWindow.FORM3D.stop()}catch{}el.remove();rest.forEach(n=>n.inert=false);document.removeEventListener('keydown',key,true);removeEventListener('message',msg);if(from&&from.isConnected)from.focus({preventScroll:true})}
+ el.querySelector('[data-back]').onclick=close;document.addEventListener('keydown',key,true);addEventListener('message',msg);
+ let ok=false;try{ok=(await Promise.all([IN3D[id],'3d/viewer.js'].map(u=>fetch(u)))).every(r=>r.ok)}catch{}
+ if(!el.isConnected)return;
+ if(!ok){el.querySelector('.three-msg').textContent='The 3D view needs signal the first time. After that it works offline.';return}
+ const f=document.createElement('iframe');f.title=St.exById(id).name+' in 3D';const root=document.documentElement;f.src=IN3D[id]+(root.classList.contains('focus')?'?look=wine':root.dataset.theme==='dark'?'?look=dark':'');f.onload=()=>el.querySelector('.three-msg')?.remove();el.append(f);
+}
+document.addEventListener('click',e=>{const b=e.target.closest('[data-3d]');if(b)open3d(b.dataset['3d'])});
+
 /* ---------- the loaded bar: which plates go on each side ---------- */
 const PLATES={kg:{bar:20,set:[25,20,15,10,5,2.5,1.25]},lb:{bar:45,set:[45,35,25,10,5,2.5]}};
 const PSIZE=[[120,20],[120,18],[104,16],[86,14],[64,11],[50,8],[40,6]]; // height, thickness by plate rank
@@ -444,6 +462,7 @@ function exSheet(exId,dayId,ix){
  const best=hist.map(h=>St.bestOf(h.it)).filter(Boolean).sort((a,b)=>St.e1rm(b.w,b.r)-St.e1rm(a.w,a.r))[0];
  const same=St.pickable().filter(e=>e.id!==exId&&e.group===ex.group),other=St.pickable().filter(e=>e.id!==exId&&e.group!==ex.group);
  sheet(esc(ex.name),`<div class="exhead">${icon(ex,'lg')}<div><p class="tag">${esc(I.GROUPS[ex.group].label)}</p><p class="fine">${hist.length} sessions logged${pr.ww!=null?` · working weight ${U.show(pr.ww)} ${U.label()}`:''}${best?` · best ${U.show(best.w)}×${best.r}`:''}</p></div></div>
+  ${btn3d(exId)}
   <div class="grid4"><div><label class="lbl" for="es">Sets</label><input id="es" inputmode="numeric" value="${ex.sets}"></div><div><label class="lbl" for="el">Min reps</label><input id="el" inputmode="numeric" value="${ex.lo}"></div><div><label class="lbl" for="eh">Max reps</label><input id="eh" inputmode="numeric" value="${ex.hi}"></div><div><label class="lbl" for="er">Rest s</label><input id="er" inputmode="numeric" value="${ex.rest}"></div></div>
   <div class="grid2"><div><label class="lbl" for="en">Name</label><input id="en" value="${esc(ex.name)}"></div><div><label class="lbl" for="ei">Increase (${U.label()})</label><input id="ei" inputmode="decimal" value="${esc(U.show(St.incFor(ex)))}"></div></div>
   <div class="grid2"><div><label class="lbl" for="ew">Working weight (${U.label()})</label><input id="ew" inputmode="decimal" value="${esc(U.show(pr.ww))}" placeholder="not set"></div></div>
@@ -465,7 +484,7 @@ function exSheet(exId,dayId,ix){
 function exMenu(i){
  const it=S.active.items[i],ex=St.exById(it.ex);
  const same=St.pickable().filter(e=>e.id!==it.ex&&e.group===ex.group),other=St.pickable().filter(e=>e.id!==it.ex&&e.group!==ex.group);
- sheet(esc(ex.name),`<div class="menu"><button type="button" data-m="up" ${i===0?'disabled':''}>Move up</button><button type="button" data-m="down" ${i===S.active.items.length-1?'disabled':''}>Move down</button><button type="button" data-m="skip">${it.skipped?'Un-skip':'Skip today'}</button><button type="button" data-m="hist">History & settings</button><button type="button" data-m="addset">Add a set</button><button type="button" data-m="addwarm">Add a warm-up</button><button type="button" data-m="rmset" ${it.sets.length<2?'disabled':''}>Remove last set</button><button type="button" data-m="rest">Start rest ${mmss(ex.rest)}</button></div>
+ sheet(esc(ex.name),`<div class="menu">${IN3D[ex.id]?`<button type="button" data-3d="${esc(ex.id)}">See it in 3D</button>`:''}<button type="button" data-m="up" ${i===0?'disabled':''}>Move up</button><button type="button" data-m="down" ${i===S.active.items.length-1?'disabled':''}>Move down</button><button type="button" data-m="skip">${it.skipped?'Un-skip':'Skip today'}</button><button type="button" data-m="hist">History & settings</button><button type="button" data-m="addset">Add a set</button><button type="button" data-m="addwarm">Add a warm-up</button><button type="button" data-m="rmset" ${it.sets.length<2?'disabled':''}>Remove last set</button><button type="button" data-m="rest">Start rest ${mmss(ex.rest)}</button></div>
   <h3 class="sub-h">Substitute for this session</h3><select id="sub" aria-label="Substitute exercise"><option value="">Choose…</option><optgroup label="Same muscle group">${same.map(e=>`<option value="${esc(e.id)}">${esc(e.name)}</option>`).join('')}</optgroup><optgroup label="Other">${other.map(e=>`<option value="${esc(e.id)}">${esc(e.name)}</option>`).join('')}</optgroup></select><div class="row2"><button type="button" class="btn" data-m="sub">Swap</button></div>`,sh=>{
   sh.addEventListener('click',async e=>{const b=e.target.closest('[data-m]');if(!b)return;const m=b.dataset.m,L=S.active.items;
    if(m==='up'&&i>0)[L[i-1],L[i]]=[L[i],L[i-1]];
