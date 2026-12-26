@@ -65,11 +65,11 @@ const wp=(b,v)=>v.setFromMatrixPosition(b.matrixWorld);
 function setWorldQ(b,q){b.quaternion.copy(b.parent.getWorldQuaternion(Q()).invert().multiply(q));b.updateMatrixWorld(true)}
 function swing(b,from,to){setWorldQ(b,Q().setFromUnitVectors(from.normalize(),to.normalize()).multiply(b.getWorldQuaternion(Q())))}
 function armsPose(){for(const k in ARMS)if(B[k])B[k].quaternion.fromArray(ARMS[k]);root.updateMatrixWorld(true)}
-function buildBar(){
- const steel=new MeshStandardMaterial({color:0xb9bcc0,metalness:.9,roughness:.32}),dark=new MeshStandardMaterial({color:0x2a2b30,roughness:.55}),mid=new MeshStandardMaterial({color:0x3f4046,roughness:.5});
- bar=new Group();const cy=(r,l,x,m)=>{const c=new Mesh(new CylinderGeometry(r,r,l,40),m);c.rotation.z=Math.PI/2;c.position.x=x;bar.add(c)};
+function barbell(g){const steel=new MeshStandardMaterial({color:0xb9bcc0,metalness:.9,roughness:.32}),dark=new MeshStandardMaterial({color:0x2a2b30,roughness:.55}),mid=new MeshStandardMaterial({color:0x3f4046,roughness:.5}),cy=(r,l,x,m)=>{const c=new Mesh(new CylinderGeometry(r,r,l,40),m);c.rotation.z=Math.PI/2;c.position.x=x;g.add(c)};
  cy(.014,2.0,0,steel);for(const s of [-1,1]){cy(.025,.34,s*.85,steel);cy(.03,.02,s*.67,steel);cy(.225,.035,s*.71,dark);cy(.17,.04,s*.71,mid);cy(.06,.045,s*.71,steel);cy(.17,.03,s*.75,dark);cy(.05,.036,s*.75,steel)}
- scene.add(bar);plates.push(dark,mid);
+ plates.push(dark,mid)}
+function buildBar(){
+ bar=new Group();barbell(bar);scene.add(bar);
  mixer.setTime(0);if(EX.hinge){root.updateMatrixWorld(true);setGrip();return}armsPose();
  const c=wp(B.Neck,V()).lerp(wp(B.LeftArm,V()).lerp(wp(B.RightArm,V()),.5),.35);barLocal=new Vector3(0,c.y+.02,c.z-.09).applyMatrix4(B.Spine2.matrixWorld.clone().invert());
  setGrip();
@@ -96,8 +96,8 @@ const mid=n=>{const a=wp(B['Left'+n],V());return a.set(0,(a.y+wp(B['Right'+n],V(
 function moveHips(d){B.Hips.position.copy(B.Hips.parent.worldToLocal(wp(B.Hips,V()).add(d)));B.Hips.updateMatrixWorld(true)}
 function turnFeet(){if(EX.toes==null)return;for(const s of ['Left','Right']){const f=B[s+'Foot'],a=wp(f,V()),t=wp(B[s+'ToeBase'],V()),now=Math.atan2(t.x-a.x,t.z-a.z),want=(s==='Left'?1:-1)*EX.toes*Math.PI/180;setWorldQ(f,Q().setFromAxisAngle(new Vector3(0,1,0),want-now).multiply(f.getWorldQuaternion(Q())))}}
 // Put the hips where the knee has angle k (degrees), keeping the ankles where they are.
-function bendLegs(old,knees=HG.knees){for(const s of ['Left','Right']){const [l1,l2,A,q]=old[s],sg=s==='Left'?1:-1,H=wp(B[s+'UpLeg'],V()),u=A.clone().sub(H),d=Math.min(u.length(),(l1+l2)*.9995);u.normalize();
-  const pole=new Vector3(sg*knees,0,1);pole.addScaledVector(u,-pole.dot(u)).normalize();const x=(l1*l1-l2*l2+d*d)/(2*d),K=H.clone().addScaledVector(u,x).addScaledVector(pole,Math.sqrt(Math.max(0,l1*l1-x*x)));
+function bendLegs(old,knees=HG.knees,to=[0,1]){for(const s of ['Left','Right']){const [l1,l2,A,q]=old[s],sg=s==='Left'?1:-1,H=wp(B[s+'UpLeg'],V()),u=A.clone().sub(H),d=Math.min(u.length(),(l1+l2)*.9995);u.normalize();
+  const pole=new Vector3(sg*knees,to[0],to[1]);pole.addScaledVector(u,-pole.dot(u)).normalize();const x=(l1*l1-l2*l2+d*d)/(2*d),K=H.clone().addScaledVector(u,x).addScaledVector(pole,Math.sqrt(Math.max(0,l1*l1-x*x)));
   swing(B[s+'UpLeg'],wp(B[s+'Leg'],V()).sub(H),K.clone().sub(H));const k1=wp(B[s+'Leg'],V());swing(B[s+'Leg'],wp(B[s+'Foot'],V()).sub(k1),A.clone().sub(k1));setWorldQ(B[s+'Foot'],q)}}
 function legsNow(){const o={};for(const s of ['Left','Right']){const H=wp(B[s+'UpLeg'],V()),K=wp(B[s+'Leg'],V()),A=wp(B[s+'Foot'],V());o[s]=[H.distanceTo(K),K.distanceTo(A),A,B[s+'Foot'].getWorldQuaternion(Q())]}return o}
 const reach=(l1,l2,k)=>Math.sqrt(l1*l1+l2*l2-2*l1*l2*Math.cos(k*Math.PI/180));
@@ -131,7 +131,7 @@ const box=(w,h,d,m,x,y,z,rx=0)=>{const b=new Mesh(new BoxGeometry(w,h,d),m);b.po
 function dumbbell(){const g=new Group(),steel=new MeshStandardMaterial({color:0xb9bcc0,metalness:.9,roughness:.32}),dark=new MeshStandardMaterial({color:0x2a2b30,roughness:.55}),cy=(r,l,x,m)=>{const c=new Mesh(new CylinderGeometry(r,r,l,32),m);c.rotation.z=Math.PI/2;c.position.x=x;g.add(c)};
  cy(.014,.15,0,steel);for(const s of [-1,1]){cy(.05,.012,s*.071,steel);cy(.066,.075,s*.114,dark);cy(.045,.012,s*.156,steel)}return g}
 function buildFree(){
- bar=new Group();scene.add(bar);for(const s of ['Left','Right'])bar.add(dbs[s]=FR.gear?new Group():dumbbell());if(FR.gear)buildGear();
+ bar=new Group();scene.add(bar);for(const s of ['Left','Right'])bar.add(dbs[s]=FR.gear?new Group():dumbbell());if(FR.gear)buildGear();buildParts();
  const at=f=>{clipPose(clipLen*f);root.updateMatrixWorld(true)};
  // The handle's direction inside the hand, read from the closed grip the squat uses.
  at(FR.clip[0]);const keep=Object.values(B).map(b=>b.quaternion.clone());armsPose();setGrip();handle={};
@@ -157,27 +157,43 @@ function buildGear(){const steel=new MeshStandardMaterial({color:0xb9bcc0,metaln
  const rod=(r,m)=>{const c=new Mesh(new CylinderGeometry(r,r,1,20),m);bar.add(c);rods.push(c);return c},cyl=(g,r,l,m,x=0,y=0,a=0)=>{const c=new Mesh(new CylinderGeometry(r,r,l,28),m);c.rotation.z=Math.PI/2+a;c.position.set(x,y,0);g.add(c)};ends={rod:[]};
  if(G.from){ends.cable=rod(.0045,line);const w=new Mesh(new CylinderGeometry(.05,.05,.025,32),dark);w.rotation.z=Math.PI/2;w.position.set(...G.from);if(G.turn)w.rotation.set(Math.PI/2,0,0);bar.add(w)}
  if(G.kind==='bar'){const g=ends.bar=new Group();bar.add(g);cyl(g,.014,G.w,steel);if(G.ends)for(const k of [-1,1])cyl(g,.014,.2,steel,k*(G.w/2+.092),-.036,-k*.38);cyl(g,.02,.05,dark)}
- else for(const s of G.one?['Left']:['Left','Right']){const g=dbs[s];
+ else for(const s of G.one?['Left']:['Left','Right']){const g=dbs[s];if(G.kind==='none')continue;if(G.kind==='grip'){cyl(g,.0155,.13,dark);continue}
   if(G.kind==='rope'){ends.rod.push([s,rod(.0125,dark),rod(.0125,dark)]);const k=ends[s]=new Mesh(new SphereGeometry(.024,20,14),dark);bar.add(k)}
   else{cyl(g,.0155,G.kind==='lever'?.17:.125,dark);if(G.kind==='lever'){ends.rod.push([s,rod(.02,steel),rod(.02,steel)])}else ends.rod.push([s,rod(.006,steel),rod(.006,steel)])}}}
 function moveGear(){const G=FR.gear;if(!G)return;const L=dbs.Left.position,R=dbs.Right.position,m=G.one?L.clone():L.clone().add(R).multiplyScalar(.5),to=G.from&&new Vector3(...G.from),ax=s=>X.clone().applyQuaternion(dbs[s].quaternion);let tie=m;
  if(G.kind==='bar'){ends.bar.position.copy(m)}
  else if(G.kind==='lever')for(const [s,a,b] of ends.rod){const sg=s==='Left'?1:-1,P=new Vector3(...G.pivot),h=dbs[s].position,o=new Vector3(sg*P.x,h.y,h.z);P.x*=sg;span(a,h,o);span(b,o,P)}
- else{tie=m.clone().addScaledVector(to.clone().sub(m).normalize(),G.kind==='rope'?.15:.11);
+ else if(to){tie=m.clone().addScaledVector(to.clone().sub(m).normalize(),G.tie??(G.kind==='rope'?.15:.11));
   for(const [s,a,b] of ends.rod){const h=dbs[s].position,x=ax(s);if(G.kind==='rope'){if(x.dot(tie.clone().sub(h))>0)x.negate();const n=h.clone().addScaledVector(x,-.05),f=h.clone().addScaledVector(x,.06);span(a,tie,n);span(b,n,f);ends[s].position.copy(f)}
    else{span(a,h.clone().addScaledVector(x,.06),tie);span(b,h.clone().addScaledVector(x,-.06),tie)}}}
  if(to)span(ends.cable,tie,to)}
-function free(u){restore();['Left','Right'].forEach((s,i)=>{const still=s==='Right'&&FR.other,v=still?0:u,sg=s==='Left'?1:-1;
+// Lifts where the legs or the trunk move too. `body(u)` gives the hip joint, ankle, foot pitch (toes up is +), trunk tip and spine curl, in degrees.
+// `parts` are the pads, plates and levers that move with the body; W(name) is where a left-side bone is.
+const movers=[],turnX=(b,a)=>setWorldQ(b,Q().setFromAxisAngle(X,a*Math.PI/180).multiply(b.getWorldQuaternion(Q())));let chest0;
+function bodyTo(u){chest0??=B.Spine2.matrixWorld.clone().invert();const b=FR.body(u),old=legsNow();turnX(B.Hips,b.tip);const c=mid('UpLeg');moveHips(new Vector3(0,b.hip[0]-c.y,b.hip[1]-c.z));
+ for(const s in old)old[s][2]=new Vector3((s==='Left'?1:-1)*b.foot[0],b.foot[1],b.foot[2]);bendLegs(old,b.knees,b.pole);
+ for(const s in old){turnX(B[s+'Foot'],-b.pitch);if(b.toe!=null)turnX(B[s+'ToeBase'],b.pitch-b.toe)}
+ if(b.curl)for(const [n,k] of [['Spine',.3],['Spine1',.36],['Spine2',.34]])turnX(B[n],b.curl*k);if(b.neck)for(const n of ['Neck','Head'])turnX(B[n],b.neck/2);
+ return b.tip*Math.PI/180}
+const W=n=>wp(B['Left'+n]||B[n],V()).toArray();
+function buildParts(){const pad=new MeshStandardMaterial({color:0x34303a,roughness:.7}),steel=new MeshStandardMaterial({color:0x8d8f94,metalness:.7,roughness:.4});
+ for(const p of FR.parts||[])for(const sg of p.both?[1,-1]:[1]){let m;
+  if(p.barbell){m=new Group();barbell(m);const c=new Mesh(new CylinderGeometry(.045,.045,.42,28),pad);c.rotation.z=Math.PI/2;m.add(c)}
+  else m=new Mesh(p.box?new BoxGeometry(...p.box):p.rod?new CylinderGeometry(p.rod,p.rod,1,20):new CylinderGeometry(p.roll[0],p.roll[0],p.roll[1],28),p.pad?pad:steel);
+  bar.add(m);movers.push([m,p,sg])}}
+function moveParts(u){for(const [m,p,sg] of movers){const a=p.at(u,W);if(p.rod){const [f,t]=a.map(v=>new Vector3(sg*v[0],v[1],v[2]));span(m,f,t);continue}
+ m.position.set(sg*(p.x||0),a[0],a[1]);if(p.box)m.rotation.x=a[2]||0;else if(p.roll)m.rotation.z=Math.PI/2}}
+function free(u){restore();const tip=FR.body?bodyTo(u):FR.seat.tip,onChest=FR.body&&B.Spine2.matrixWorld.clone().multiply(chest0);['Left','Right'].forEach((s,i)=>{const still=s==='Right'&&FR.other,v=still?0:u,sg=s==='Left'?1:-1;
   B[s+'Shoulder'].quaternion.copy(shoulders[0][i]).slerp(shoulders[1][i],v);B[s+'Shoulder'].updateMatrixWorld(true);
   // Shoulder blades: degrees back (+) or forward (-) around the length of the trunk.
-  if(FR.blades){const a=(FR.blades[0]+(FR.blades[1]-FR.blades[0])*v)*Math.PI/180,t=FR.seat.tip;setWorldQ(B[s+'Shoulder'],Q().setFromAxisAngle(new Vector3(0,Math.cos(t),Math.sin(t)),sg*a).multiply(B[s+'Shoulder'].getWorldQuaternion(Q())))}
+  if(FR.blades){const a=(FR.blades[0]+(FR.blades[1]-FR.blades[0])*v)*Math.PI/180,t=tip;setWorldQ(B[s+'Shoulder'],Q().setFromAxisAngle(new Vector3(0,Math.cos(t),Math.sin(t)),sg*a).multiply(B[s+'Shoulder'].getWorldQuaternion(Q())))}
   if(!FR.hand)return armTo(s,sg,still||FR.arm(u));
   // The handle's place is given, so find the elbow. The grip point depends on how the hand turns, so correct the wrist a few times.
-  const p=FR.hand(u),at=new Vector3(...p.at),S=wp(B[s+'Arm'],V()),l1=S.distanceTo(wp(B[s+'ForeArm'],V())),l2=wp(B[s+'ForeArm'],V()).distanceTo(wp(B[s+'Hand'],V()));if(sg<0)flip(at);const off=at.clone().sub(S).normalize().multiplyScalar(.08);
+  const p=FR.hand(u,W),at=new Vector3(...p.at);if(p.chest){at.applyMatrix4(onChest);p.pole=new Vector3(...p.pole).transformDirection(onChest).toArray();p.thumb=new Vector3(...p.thumb).transformDirection(onChest).toArray()}const S=wp(B[s+'Arm'],V()),l1=S.distanceTo(wp(B[s+'ForeArm'],V())),l2=wp(B[s+'ForeArm'],V()).distanceTo(wp(B[s+'Hand'],V()));if(sg<0)flip(at);const off=at.clone().sub(S).normalize().multiplyScalar(.08);
   for(let k=0;k<7;k++){const d=at.clone().sub(off).sub(S),len=Math.min(d.length(),(l1+l2)*.9995),n=d.normalize(),pole=new Vector3(...p.pole);if(sg<0)flip(pole);pole.addScaledVector(n,-pole.dot(n)).normalize();
    const x=(l1*l1-l2*l2+len*len)/(2*len),E=n.clone().multiplyScalar(x).addScaledVector(pole,Math.sqrt(Math.max(0,l1*l1-x*x))),F=n.clone().multiplyScalar(len).sub(E);if(sg<0){flip(E);flip(F)}
    armTo(s,sg,{upper:E.toArray(),fore:F.toArray(),thumb:p.thumb},true);off.copy(dbs[s].position).sub(wp(B[s+'Hand'],V()))}
-  dbs[s].userData.miss=dbs[s].position.distanceTo(at)});moveGear()}
+  dbs[s].userData.miss=dbs[s].position.distanceTo(at)});moveGear();moveParts(u)}
 function armTo(s,sg,p,exact){const D=dbs[s].userData,U=dir(p.upper),F=dir(p.fore),T=dir(p.thumb);if(sg<0)[U,F,T].forEach(flip);
   // The elbow folds towards the bone's -Z.
   const z=F.clone().addScaledVector(U,-F.dot(U)).normalize().negate(),x=U.clone().cross(z),arm=B[s+'Arm'],fore=B[s+'ForeArm'];

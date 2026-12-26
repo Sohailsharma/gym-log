@@ -43,7 +43,7 @@ function confirmSheet(title,text,action,danger,extra=''){return new Promise(res=
  })})}
 
 /* ---------- the 3D view: a separate page in a full-screen panel, so an open workout and its timer carry on underneath ---------- */
-const IN3D={'back-squat':'squat','deadlift':'deadlift','curl':'curl','seated-db-press':'shoulder-press','flat-db-press':'flat-press','incline-db-press':'incline-press','db-lateral-raise':'lateral-raise','hammer-curl':'hammer-curl','incline-db-curl':'incline-curl','rdl':'rdl','lat-pulldown':'lat-pulldown','seated-cable-row':'cable-row','chest-supported-row':'chest-row','rear-delt-fly':'rear-delt-fly','triceps-pressdown':'pressdown','overhead-triceps':'overhead-triceps','cable-lateral-raise':'cable-raise','machine-chest-press':'machine-press'};
+const IN3D={'back-squat':'squat','deadlift':'deadlift','curl':'curl','seated-db-press':'shoulder-press','flat-db-press':'flat-press','incline-db-press':'incline-press','db-lateral-raise':'lateral-raise','hammer-curl':'hammer-curl','incline-db-curl':'incline-curl','rdl':'rdl','lat-pulldown':'lat-pulldown','seated-cable-row':'cable-row','chest-supported-row':'chest-row','rear-delt-fly':'rear-delt-fly','triceps-pressdown':'pressdown','overhead-triceps':'overhead-triceps','cable-lateral-raise':'cable-raise','machine-chest-press':'machine-press','leg-press':'leg-press','leg-curl':'leg-curl','hip-thrust':'hip-thrust','standing-calf':'standing-calf','seated-calf':'seated-calf','cable-crunch':'cable-crunch'};
 const btn3d=id=>IN3D[id]?`<button type="button" class="btn see3d" data-3d="${esc(id)}">See it in 3D</button>`:'';
 async function open3d(id){
  if($('#three'))return;const from=document.activeElement,el=document.createElement('div');el.id='three';
