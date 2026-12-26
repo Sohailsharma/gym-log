@@ -1,6 +1,6 @@
 # FORM in 3D
 
-One muscle body doing a barbell back squat. FORM opens this page in a full-screen panel from Barbell Back Squat (`open3d` in `../js/ui.js`), and it also works on its own.
+One muscle body doing barbell lifts: `?ex=squat` or `?ex=deadlift`. Each exercise is a block in `src/exercises.js`, a clip in `model/` and a still picture. FORM opens this page in a full-screen panel from the exercise (`IN3D` and `open3d` in `../js/ui.js`), and it also works on its own.
 
 Build after editing `src/` (no other build step exists in this repository):
 
