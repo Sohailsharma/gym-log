@@ -209,7 +209,8 @@ function arm(s,p){const sg=s==='Left'?1:-1,g=grip[s];let th=0;
    setWorldQ(B[s+'Hand'],Q().setFromAxisAngle(X,th).multiply(g.q));
   }}
 
-function paint(){for(const m of muscles){const r=roleOf(m.base),mat=m.mesh.material;
+const resting=m=>EX.free?.gear?.one&&/_right$/.test(m.id)&&/^(deltoid|trapezius|serratus|flexor|extensor|brachio)/.test(m.base); // a one-arm lift leaves the other arm uncoloured
+function paint(){for(const m of muscles){const r=resting(m)?null:roleOf(m.base),mat=m.mesh.material;
   if(isPicked(m.base))applyMuscleState(mat,{color:PICKED,tint:.92,glow:.05,rim:.04});
   else if(mode==='all')applyMuscleState(mat,{dim:0,rim:.04});
   else if(r)applyMuscleState(mat,{color:COLOR[r],tint:.9,glow:.05,rim:.04});
