@@ -1,5 +1,5 @@
 // Reprise in 3D: one body, one block per exercise. Bundled with esbuild into ../viewer.js (see ../README.md).
-import {WebGLRenderer,Scene,PerspectiveCamera,Color,Vector2,Vector3,Vector4,Quaternion,Matrix4,Group,Mesh,BoxGeometry,CylinderGeometry,PlaneGeometry,MeshStandardMaterial,MeshBasicMaterial,ShaderMaterial,DirectionalLight,HemisphereLight,PMREMGenerator,NeutralToneMapping,AnimationMixer,WebGLRenderTarget,NoColorSpace} from 'three';
+import {WebGLRenderer,Scene,PerspectiveCamera,Color,Vector2,Vector3,Vector4,Quaternion,Matrix4,Group,Mesh,BoxGeometry,CylinderGeometry,PlaneGeometry,MeshStandardMaterial,MeshBasicMaterial,SphereGeometry,ShaderMaterial,DirectionalLight,HemisphereLight,PMREMGenerator,NeutralToneMapping,AnimationMixer,WebGLRenderTarget,NoColorSpace} from 'three';
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
 import {OrbitControls} from 'three/addons/controls/OrbitControls.js';
 import {MeshoptDecoder} from 'three/addons/libs/meshopt_decoder.module.js';
@@ -126,12 +126,12 @@ function hinge(u){restore();const {h,T,phi,A,dx,l1,l2,shin}=stand,y=barY(u),z=ba
 const lifted=f=>{const [a,b,c]=EX.phases;return f<a[0]?ease(f/a[0]):f<b[0]?1:f<c[0]?1-ease((f-b[0])/(c[0]-b[0])):0};
 // ---- dumbbell lifts. The clip gives the body and the shoulder blades; `arm(u)` in exercises.js says where the left upper arm, forearm and dumbbell
 // handle point at each share of the lift, and the right side mirrors it. The arm bones' twist is spread along the arm so the skin does not wring.
-const FR=EX.free,dbs={},backs=[];let shoulders,handle;
+const FR=EX.free,dbs={},backs=[],posts=[];let shoulders,handle;
 const box=(w,h,d,m,x,y,z,rx=0)=>{const b=new Mesh(new BoxGeometry(w,h,d),m);b.position.set(x,y,z);b.rotation.x=rx;bar.add(b);return b};
 function dumbbell(){const g=new Group(),steel=new MeshStandardMaterial({color:0xb9bcc0,metalness:.9,roughness:.32}),dark=new MeshStandardMaterial({color:0x2a2b30,roughness:.55}),cy=(r,l,x,m)=>{const c=new Mesh(new CylinderGeometry(r,r,l,32),m);c.rotation.z=Math.PI/2;c.position.x=x;g.add(c)};
  cy(.014,.15,0,steel);for(const s of [-1,1]){cy(.05,.012,s*.071,steel);cy(.066,.075,s*.114,dark);cy(.045,.012,s*.156,steel)}return g}
 function buildFree(){
- bar=new Group();scene.add(bar);for(const s of ['Left','Right'])bar.add(dbs[s]=dumbbell());
+ bar=new Group();scene.add(bar);for(const s of ['Left','Right'])bar.add(dbs[s]=FR.gear?new Group():dumbbell());if(FR.gear)buildGear();
  const at=f=>{clipPose(clipLen*f);root.updateMatrixWorld(true)};
  // The handle's direction inside the hand, read from the closed grip the squat uses.
  at(FR.clip[0]);const keep=Object.values(B).map(b=>b.quaternion.clone());armsPose();setGrip();handle={};
@@ -142,22 +142,55 @@ function buildFree(){
  seat();root.updateMatrixWorld(true);rest=Object.values(B).map(b=>[b,b.quaternion.clone(),b.position.clone()]);clipLen=FR.len}
 // Sit or lie the body down on a bench. `hip` is the hip joint, `foot` the ankle.
 function seat(){const S=FR.seat;if(!S)return;const old=legsNow();setWorldQ(B.Hips,Q().setFromAxisAngle(X,S.tip).multiply(B.Hips.getWorldQuaternion(Q())));const c=mid('UpLeg');moveHips(new Vector3(0,S.hip[0]-c.y,S.hip[1]-c.z));
- for(const s of ['Left','Right']){const sg=s==='Left'?1:-1,q=Q().setFromAxisAngle(new Vector3(0,1,0),0);old[s][2]=new Vector3(sg*S.foot[0],old[s][2].y,S.foot[1]);old[s][3]=q.multiply(old[s][3])}bendLegs(old,S.knees);turnFeet();if(S.tip===0&&S.pads.length)shadow.scale.y=1.25;
+ for(const s of ['Left','Right']){const sg=s==='Left'?1:-1,q=Q().setFromAxisAngle(new Vector3(0,1,0),0);old[s][2]=new Vector3(sg*S.foot[0],S.foot[2]??old[s][2].y,S.foot[1]);old[s][3]=q.multiply(old[s][3])}bendLegs(old,S.knees);turnFeet();
+ if(S.pitch)for(const s of ['Left','Right'])setWorldQ(B[s+'Foot'],Q().setFromAxisAngle(X,-S.pitch*Math.PI/180).multiply(B[s+'Foot'].getWorldQuaternion(Q())));
+ if(S.tip===0&&S.pads.length)shadow.scale.y=1.25;
  const pad=new MeshStandardMaterial({color:0x34303a,roughness:.7}),leg=new MeshStandardMaterial({color:0x8d8f94,metalness:.7,roughness:.4});
  for(const [w,h,d,y,z,rx,back] of S.pads){const m=back?pad.clone():pad;if(back)backs.push(m);box(w,h,d,m,0,y,z,rx)}
- for(const [w,h,d,y,z,rx] of S.frame)box(w,h,d,leg,0,y,z,rx)}
+ for(const [w,h,d,y,z,rx,x=0] of S.frame){const tall=h>.9,m=tall?leg.clone():leg;if(tall)posts.push([m,Math.atan2(x,z)]);box(w,h,d,m,x,y,z,rx)}}
 const dir=a=>new Vector3(...a).normalize(),flip=v=>v.set(-v.x,v.y,v.z);
-function free(u){restore();['Left','Right'].forEach((s,i)=>{B[s+'Shoulder'].quaternion.copy(shoulders[0][i]).slerp(shoulders[1][i],u);B[s+'Shoulder'].updateMatrixWorld(true);
-  const p=FR.arm(u),sg=s==='Left'?1:-1,U=dir(p.upper),F=dir(p.fore),T=dir(p.thumb);if(sg<0)[U,F,T].forEach(flip);
+// Cable and machine lifts. `gear.kind` is what the hands hold: one bar, a stirrup each, a rope, a close row handle, or a machine's two levers.
+// A cable is a thin rod stretched each frame from the handle to the pulley at `gear.from`; a lever turns about `gear.pivot`.
+const Y=new Vector3(0,1,0),rods=[];let ends;
+const span=(m,a,b)=>{const d=b.clone().sub(a),l=d.length();m.position.copy(a).addScaledVector(d,.5);m.scale.set(1,l,1);m.quaternion.setFromUnitVectors(Y,d.normalize())};
+function buildGear(){const steel=new MeshStandardMaterial({color:0xb9bcc0,metalness:.9,roughness:.32}),dark=new MeshStandardMaterial({color:0x2a2b30,roughness:.6}),line=new MeshStandardMaterial({color:0x3b3c42,roughness:.6}),G=FR.gear;
+ const rod=(r,m)=>{const c=new Mesh(new CylinderGeometry(r,r,1,20),m);bar.add(c);rods.push(c);return c},cyl=(g,r,l,m,x=0,y=0,a=0)=>{const c=new Mesh(new CylinderGeometry(r,r,l,28),m);c.rotation.z=Math.PI/2+a;c.position.set(x,y,0);g.add(c)};ends={rod:[]};
+ if(G.from){ends.cable=rod(.0045,line);const w=new Mesh(new CylinderGeometry(.05,.05,.025,32),dark);w.rotation.z=Math.PI/2;w.position.set(...G.from);if(G.turn)w.rotation.set(Math.PI/2,0,0);bar.add(w)}
+ if(G.kind==='bar'){const g=ends.bar=new Group();bar.add(g);cyl(g,.014,G.w,steel);if(G.ends)for(const k of [-1,1])cyl(g,.014,.2,steel,k*(G.w/2+.092),-.036,-k*.38);cyl(g,.02,.05,dark)}
+ else for(const s of G.one?['Left']:['Left','Right']){const g=dbs[s];
+  if(G.kind==='rope'){ends.rod.push([s,rod(.0125,dark),rod(.0125,dark)]);const k=ends[s]=new Mesh(new SphereGeometry(.024,20,14),dark);bar.add(k)}
+  else{cyl(g,.0155,G.kind==='lever'?.17:.125,dark);if(G.kind==='lever'){ends.rod.push([s,rod(.02,steel),rod(.02,steel)])}else ends.rod.push([s,rod(.006,steel),rod(.006,steel)])}}}
+function moveGear(){const G=FR.gear;if(!G)return;const L=dbs.Left.position,R=dbs.Right.position,m=G.one?L.clone():L.clone().add(R).multiplyScalar(.5),to=G.from&&new Vector3(...G.from),ax=s=>X.clone().applyQuaternion(dbs[s].quaternion);let tie=m;
+ if(G.kind==='bar'){ends.bar.position.copy(m)}
+ else if(G.kind==='lever')for(const [s,a,b] of ends.rod){const sg=s==='Left'?1:-1,P=new Vector3(...G.pivot),h=dbs[s].position,o=new Vector3(sg*P.x,h.y,h.z);P.x*=sg;span(a,h,o);span(b,o,P)}
+ else{tie=m.clone().addScaledVector(to.clone().sub(m).normalize(),G.kind==='rope'?.15:.11);
+  for(const [s,a,b] of ends.rod){const h=dbs[s].position,x=ax(s);if(G.kind==='rope'){if(x.dot(tie.clone().sub(h))>0)x.negate();const n=h.clone().addScaledVector(x,-.05),f=h.clone().addScaledVector(x,.06);span(a,tie,n);span(b,n,f);ends[s].position.copy(f)}
+   else{span(a,h.clone().addScaledVector(x,.06),tie);span(b,h.clone().addScaledVector(x,-.06),tie)}}}
+ if(to)span(ends.cable,tie,to)}
+function free(u){restore();['Left','Right'].forEach((s,i)=>{const still=s==='Right'&&FR.other,v=still?0:u,sg=s==='Left'?1:-1;
+  B[s+'Shoulder'].quaternion.copy(shoulders[0][i]).slerp(shoulders[1][i],v);B[s+'Shoulder'].updateMatrixWorld(true);
+  // Shoulder blades: degrees back (+) or forward (-) around the length of the trunk.
+  if(FR.blades){const a=(FR.blades[0]+(FR.blades[1]-FR.blades[0])*v)*Math.PI/180,t=FR.seat.tip;setWorldQ(B[s+'Shoulder'],Q().setFromAxisAngle(new Vector3(0,Math.cos(t),Math.sin(t)),sg*a).multiply(B[s+'Shoulder'].getWorldQuaternion(Q())))}
+  if(!FR.hand)return armTo(s,sg,still||FR.arm(u));
+  // The handle's place is given, so find the elbow. The grip point depends on how the hand turns, so correct the wrist a few times.
+  const p=FR.hand(u),at=new Vector3(...p.at),S=wp(B[s+'Arm'],V()),l1=S.distanceTo(wp(B[s+'ForeArm'],V())),l2=wp(B[s+'ForeArm'],V()).distanceTo(wp(B[s+'Hand'],V()));if(sg<0)flip(at);const off=at.clone().sub(S).normalize().multiplyScalar(.08);
+  for(let k=0;k<7;k++){const d=at.clone().sub(off).sub(S),len=Math.min(d.length(),(l1+l2)*.9995),n=d.normalize(),pole=new Vector3(...p.pole);if(sg<0)flip(pole);pole.addScaledVector(n,-pole.dot(n)).normalize();
+   const x=(l1*l1-l2*l2+len*len)/(2*len),E=n.clone().multiplyScalar(x).addScaledVector(pole,Math.sqrt(Math.max(0,l1*l1-x*x))),F=n.clone().multiplyScalar(len).sub(E);if(sg<0){flip(E);flip(F)}
+   armTo(s,sg,{upper:E.toArray(),fore:F.toArray(),thumb:p.thumb},true);off.copy(dbs[s].position).sub(wp(B[s+'Hand'],V()))}
+  dbs[s].userData.miss=dbs[s].position.distanceTo(at)});moveGear()}
+function armTo(s,sg,p,exact){const D=dbs[s].userData,U=dir(p.upper),F=dir(p.fore),T=dir(p.thumb);if(sg<0)[U,F,T].forEach(flip);
   // The elbow folds towards the bone's -Z.
   const z=F.clone().addScaledVector(U,-F.dot(U)).normalize().negate(),x=U.clone().cross(z),arm=B[s+'Arm'],fore=B[s+'ForeArm'];
-  setWorldQ(arm,Q().setFromRotationMatrix(new Matrix4().makeBasis(x,U,z)));const lq=arm.quaternion,tw=wrap(2*Math.atan2(lq.y,lq.w)),rollY=(n,a)=>B[s+n].quaternion.setFromAxisAngle(new Vector3(0,1,0),a);
+  setWorldQ(arm,Q().setFromRotationMatrix(new Matrix4().makeBasis(x,U,z)));const lq=arm.quaternion;let tw=wrap(2*Math.atan2(lq.y,lq.w));if(tw*sg>2.6)tw-=sg*2*Math.PI; // arms overhead twist about half a turn: always go the same way round, or the skin flips mid-rep
+  D.tw=tw;const rollY=(n,a)=>B[s+n].quaternion.setFromAxisAngle(Y,a);
   ['','1','2','3'].forEach((n,k)=>rollY('ArmRoll'+n,-tw*(1-k/4)));
   fore.quaternion.setFromAxisAngle(X,-Math.acos(Math.min(1,Math.max(-1,U.dot(F)))));
   // How far the wrist has to turn for the handle to point along T.
   const h=handle[s],t=T.clone().addScaledVector(F,-T.dot(F)).normalize(),l=t.applyQuaternion(fore.getWorldQuaternion(Q()).invert()),want=wrap(Math.atan2(l.x,l.z)-Math.atan2(h.thumb.x,h.thumb.z));
-  rollY('ForeArmRoll',want);for(let k=1;k<6;k++)rollY('ForeArmRoll'+k,want*k/6);B[s+'Hand'].quaternion.identity();fore.updateMatrixWorld(true);dbs[s].userData.turn=want*57.3;
-  const hq=B[s+'Hand'].getWorldQuaternion(Q());dbs[s].position.copy(h.off).applyQuaternion(hq).add(wp(B[s+'Hand'],V()));dbs[s].quaternion.setFromUnitVectors(X,h.thumb.clone().applyQuaternion(hq))})}
+  rollY('ForeArmRoll',want);for(let k=1;k<6;k++)rollY('ForeArmRoll'+k,want*k/6);const hand=B[s+'Hand'];hand.quaternion.identity();fore.updateMatrixWorld(true);
+  const now=h.thumb.clone().applyQuaternion(hand.getWorldQuaternion(Q()));D.turn=want*57.3;D.wrist=now.angleTo(T)*57.3;
+  if(exact)setWorldQ(hand,Q().setFromUnitVectors(now,T).multiply(hand.getWorldQuaternion(Q()))); // both hands on one stiff bar: bend the wrist sideways to stay in line with it
+  const hq=hand.getWorldQuaternion(Q());dbs[s].position.copy(h.off).applyQuaternion(hq).add(wp(hand,V()));dbs[s].quaternion.setFromUnitVectors(X,h.thumb.clone().applyQuaternion(hq))}
 const wrap=a=>Math.atan2(Math.sin(a),Math.cos(a));
 
 // Most lifts start at the bottom; a Romanian deadlift starts standing.
@@ -233,7 +266,9 @@ function wire(){
 // From the side the plates would hide the body, so they fade.
 function seeThrough(){const k=Math.min(1,Math.max(0,(Math.abs(Math.sin(controls.getAzimuthalAngle()))-.72)/.2)),o=1-.94*k;for(const m of plates){m.opacity=o;if(m.transparent!==k>0){m.transparent=k>0;m.depthWrite=!m.transparent;m.needsUpdate=true}}
  // A backrest hides the back from behind, so it fades there.
- const b=Math.min(1,Math.max(0,(-Math.cos(controls.getAzimuthalAngle())-.1)/.3));for(const m of backs){m.opacity=1-.88*b;if(m.transparent!==b>0){m.transparent=b>0;m.depthWrite=!m.transparent;m.needsUpdate=true}}}
+ const b=Math.min(1,Math.max(0,(-Math.cos(controls.getAzimuthalAngle())-.1)/.3));for(const m of backs){m.opacity=1-.88*b;if(m.transparent!==b>0){m.transparent=b>0;m.depthWrite=!m.transparent;m.needsUpdate=true}}
+ // So does a cable tower that stands between you and the body.
+ for(const [m,a] of posts){const f=Math.min(1,Math.max(0,(Math.cos(controls.getAzimuthalAngle()-a)-.9)/.07));m.opacity=1-.86*f;if(m.transparent!==f>0){m.transparent=f>0;m.depthWrite=!m.transparent;m.needsUpdate=true}}}
 let last=0,fr=[],low=0,loadS=0,worst=0,shown='';
 function report(){const f=Math.round(1000*fr.length/fr.reduce((a,b)=>a+b)),sl=Math.round(Math.max(...fr));fr=[];
  if(f<40&&++low>=2&&renderer.getPixelRatio()>1){renderer.setPixelRatio(Math.max(1,renderer.getPixelRatio()-.5));resize();low=0}
@@ -260,5 +295,5 @@ const stop=()=>{if(renderer&&!dead){dead=true;scene.traverse(n=>{n.geometry&&n.g
 addEventListener('pagehide',stop);
 addEventListener('keydown',e=>{if(e.key==='Escape'&&self!==top)parent.postMessage('form3d-close',location.origin)});
 addEventListener('pageshow',e=>{if(e.persisted)location.reload()});
-window.FORM3D={get state(){return{time,playing,mode,picked,calls:renderer.info.render.calls,tris:renderer.info.render.triangles}},at(t){setPlay(false);time=t*clipLen;pose()},look,B,wp:k=>wp(B[k],V()).toArray(),bar:()=>(dbs.Left||bar).position.toArray(),turn:()=>dbs.Left?.userData.turn,pickAt,stop};
+window.FORM3D={get state(){return{time,playing,mode,picked,calls:renderer.info.render.calls,tris:renderer.info.render.triangles}},at(t){setPlay(false);time=t*clipLen;pose()},look,B,wp:k=>wp(B[k],V()).toArray(),bar:()=>(dbs.Left||bar).position.toArray(),turn:()=>dbs.Left?.userData.turn,arms:()=>dbs.Left?.userData,pickAt,stop};
 start();
