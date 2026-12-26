@@ -110,7 +110,7 @@ function readyHinge(){
  // the bar's height when standing, then its path: clear of the legs everywhere, and smooth
  let y=.8;for(let i=0;i<8;i++)y+=S.y-shoulderY(y,EX.barZ);stand.top=y;const N=40;zs=Array(N+1).fill(EX.barZ);
  for(let n=0;n<3;n++){const z=zs.map((_,i)=>{hinge(i/N);return Math.max(EX.barZ,clear(barY(i/N)))}),near=(a,i,f)=>f([-4,-3,-2,-1,0,1,2,3,4].map(d=>a[Math.min(N,Math.max(0,i+d))]));const wide=z.map((_,i)=>near(z,i,v=>Math.max(...v)));zs=wide.map((_,i)=>near(wide,i,v=>v.reduce((a,b)=>a+b)/9))}}
-const barY=u=>PLATE+(stand.top-PLATE)*u,barZ=u=>{const f=u*(zs.length-1),i=Math.min(zs.length-2,Math.floor(f));return zs[i]+(zs[i+1]-zs[i])*(f-i)};
+const LOW=HG?.low??PLATE,barY=u=>LOW+(stand.top-LOW)*u,barZ=u=>{const f=u*(zs.length-1),i=Math.min(zs.length-2,Math.floor(f));return zs[i]+(zs[i+1]-zs[i])*(f-i)};
 // How high the shoulders are when straight arms hold the bar at (y,z). `sz` is how far forward the shoulders are.
 function shoulderY(y,z,sz=stand.S.z){const g=grip.Left;let th=0,sy=y+.55;for(let i=0;i<6;i++){const o=g.off.clone().applyQuaternion(Q().setFromAxisAngle(X,th)),wx=HX-o.x-stand.sx,wz=z-o.z-sz,wy=-Math.sqrt(Math.max(.01,stand.L**2-wx*wx-wz*wz));sy=y-o.y-wy;th=Math.atan2(wz,wy)-Math.atan2(g.fore.z,g.fore.y)}return sy}
 // Front of the shin, knee or thigh at the bar's height.
@@ -160,8 +160,10 @@ function free(u){restore();['Left','Right'].forEach((s,i)=>{B[s+'Shoulder'].quat
   const hq=B[s+'Hand'].getWorldQuaternion(Q());dbs[s].position.copy(h.off).applyQuaternion(hq).add(wp(B[s+'Hand'],V()));dbs[s].quaternion.setFromUnitVectors(X,h.thumb.clone().applyQuaternion(hq))})}
 const wrap=a=>Math.atan2(Math.sin(a),Math.cos(a));
 
+// Most lifts start at the bottom; a Romanian deadlift starts standing.
+const share=f=>HG.fromTop?1-lifted(f):lifted(f);
 function holdBar(){let p;
- if(HG){const u=lifted(time/clipLen);p=new Vector3(0,barY(u),barZ(u))}else{armsPose();balance();p=barLocal.clone().applyMatrix4(B.Spine2.matrixWorld);p.x=0}
+ if(HG){const u=share(time/clipLen);p=new Vector3(0,barY(u),barZ(u))}else{armsPose();balance();p=barLocal.clone().applyMatrix4(B.Spine2.matrixWorld);p.x=0}
  bar.position.copy(p);for(const s of ['Left','Right'])arm(s,p)}
 function arm(s,p){const sg=s==='Left'?1:-1,g=grip[s];let th=0;
   for(let it=0;it<3;it++){
@@ -196,7 +198,7 @@ function legs(){const [lo,hi,up]=range,k=(hipY()-lo)/(hi-lo),dy=EX.low.y+(up-EX.
   const pole=K0.clone().sub(H0);pole.addScaledVector(u,-pole.dot(u)).normalize();
   const x=(l1*l1-l2*l2+d*d)/(2*d),K=H.clone().addScaledVector(u,x).addScaledVector(pole,Math.sqrt(Math.max(0,l1*l1-x*x)));
   swing(B[s+'UpLeg'],wp(B[s+'Leg'],V()).sub(H),K.clone().sub(H));const k1=wp(B[s+'Leg'],V());swing(B[s+'Leg'],wp(B[s+'Foot'],V()).sub(k1),A.clone().sub(k1));setWorldQ(B[s+'Foot'],q)}}
-function pose(){const f=time/clipLen;if(FR)free(lifted(f));else if(HG)hinge(lifted(f));else{clipPose(Math.min(time,clipLen-.0001));root.updateMatrixWorld(true);turnFeet();legs()}if(!FR)holdBar();
+function pose(){const f=time/clipLen;if(FR)free(lifted(f));else if(HG)hinge(share(f));else{clipPose(Math.min(time,clipLen-.0001));root.updateMatrixWorld(true);turnFeet();legs()}if(!FR)holdBar();
  const p=PHASES.find(p=>f<p[0]);if($('#phase').textContent!==p[1]){$('#phase').textContent=p[1];$('#cue').textContent=p[2]}
  $('#scrub').value=Math.round(f*1000);$('#scrub').setAttribute('aria-valuetext',p[1]);dirty=true}
 
@@ -213,7 +215,7 @@ function pickAt(x,y){const r=canvas.getBoundingClientRect(),t=new WebGLRenderTar
 function choose(id){picked=id===picked?null:id;const g=GROUPS[picked],d=g?[g[0],g[2].map(k=>DATA[k][1]).join(', '),g[1]]:picked&&DATA[picked],r=picked&&roleOf(picked);
  $('#info').hidden=$('#label').hidden=!d;if(d)$('#label').textContent=d[0]+(r?' · '+LABEL[r]:'');if(d){$('#m-name').textContent=d[0];$('#m-full').textContent=d[1]===d[0]?'':d[1];$('#m-role').textContent=r?LABEL[r]+` in this ${EX.word} (expected)`:`Not a main muscle in this ${EX.word}`;$('#m-role').dataset.r=r||'';$('#m-text').textContent=d[2]}
  $$('#lists button').forEach(b=>b.setAttribute('aria-pressed',!!picked&&b.dataset.id===groupOf(picked)));if(!dead)paint()}
-function lists(){for(const r in ROLES){const ul=$('#l-'+r);for(const id of EX.roles[r]){if(!GROUPS[id]&&!DATA[id])continue;const li=document.createElement('li'),b=document.createElement('button');b.type='button';b.textContent=GROUPS[id]?GROUPS[id][0]:SHORT[id]||DATA[id][0];b.dataset.id=id;b.setAttribute('aria-pressed','false');b.onclick=()=>{choose(id);if(picked)$('#info').scrollIntoView({block:'nearest'})};li.append(b);ul.append(li)}}}
+function lists(){for(const r in ROLES){const ul=$('#l-'+r);for(const id of EX.roles[r]){if(!GROUPS[id]&&!DATA[id])continue;const li=document.createElement('li'),b=document.createElement('button');b.type='button';b.textContent=GROUPS[id]?GROUPS[id][0]:SHORT[id]||DATA[id][0];b.dataset.id=id;b.setAttribute('aria-pressed','false');b.onclick=()=>{choose(id);if(picked)$('#info').scrollIntoView({block:'nearest'})};li.append(b);ul.append(li)}if(!ul.children.length){const li=document.createElement('li');li.className='none';li.textContent='None';ul.append(li)}}}
 
 function setPlay(p){playing=p;$('#play').textContent=p?'Pause':'Play';dirty=true}
 const seg=(sel,fn)=>$$(sel+' button').forEach(b=>b.onclick=()=>{$$(sel+' button').forEach(o=>o.setAttribute('aria-pressed',o===b));fn(b.dataset.v)});
@@ -244,13 +246,13 @@ async function start(){
  const names=fetch('model/muscles.json').then(r=>{if(!r.ok)throw new Error('muscle names did not load');return r.json()});
  try{
   DATA=await names;lists();setup();const L=new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
-  const [b,c]=await Promise.all([L.loadAsync('model/body.glb'),L.loadAsync(`model/${EXID}.glb`)]);
+  const [b,c]=await Promise.all([L.loadAsync('model/body.glb'),L.loadAsync(`model/${EX.clip||EXID}.glb`)]);
   root=b.scene;scene.add(root);mixer=new AnimationMixer(root);mixer.clipAction(c.animations[0]).play();clipLen=c.animations[0].duration;
   adopt();if(FR)buildFree();else buildBar();if(FR);else if(HG)readyHinge();else findRange();wire();resize(true);paint();pose();setPlay(playing);
   renderer.render(scene,camera);loadS=(performance.now()-t0)/1000;$('#status').textContent='';document.body.classList.add('ready');$('#ran').textContent=`Ready in ${loadS.toFixed(1)} s. Press Play to measure smoothness.`;
   requestAnimationFrame(t=>{last=t;tick(t)});
   // Save the other exercises too, so they open without signal.
-  if(navigator.serviceWorker?.controller)setTimeout(()=>{for(const k in EXERCISES)if(k!==EXID)for(const u of [`model/${k}.glb`,`still-${k}.jpg`])fetch(u).catch(()=>{})},4000);
+  if(navigator.serviceWorker?.controller)setTimeout(()=>{for(const k in EXERCISES)if(k!==EXID)for(const u of [`model/${EXERCISES[k].clip||k}.glb`,`still-${k}.jpg`])fetch(u).catch(()=>{})},4000);
  }catch(e){fail(e)}
 }
 // Free the graphics memory when leaving, and start clean when coming back.

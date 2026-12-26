@@ -43,7 +43,7 @@ function confirmSheet(title,text,action,danger,extra=''){return new Promise(res=
  })})}
 
 /* ---------- the 3D view: a separate page in a full-screen panel, so an open workout and its timer carry on underneath ---------- */
-const IN3D={'back-squat':'squat','deadlift':'deadlift','curl':'curl','seated-db-press':'shoulder-press','flat-db-press':'flat-press'};
+const IN3D={'back-squat':'squat','deadlift':'deadlift','curl':'curl','seated-db-press':'shoulder-press','flat-db-press':'flat-press','incline-db-press':'incline-press','db-lateral-raise':'lateral-raise','hammer-curl':'hammer-curl','incline-db-curl':'incline-curl','rdl':'rdl'};
 const btn3d=id=>IN3D[id]?`<button type="button" class="btn see3d" data-3d="${esc(id)}">See it in 3D</button>`:'';
 async function open3d(id){
  if($('#three'))return;const from=document.activeElement,el=document.createElement('div');el.id='three';
@@ -53,7 +53,7 @@ async function open3d(id){
  const key=e=>{if(e.key==='Escape'){e.stopImmediatePropagation();close()}},msg=e=>{if(e.origin===location.origin&&e.data==='form3d-close')close()};
  function close(){try{el.querySelector('iframe').contentWindow.FORM3D.stop()}catch{}el.remove();rest.forEach(n=>n.inert=false);document.removeEventListener('keydown',key,true);removeEventListener('message',msg);if(from&&from.isConnected)from.focus({preventScroll:true})}
  el.querySelector('[data-back]').onclick=close;document.addEventListener('keydown',key,true);addEventListener('message',msg);
- let ok=false;try{ok=(await Promise.all(['3d/index.html','3d/viewer.js','3d/model/body.glb',`3d/model/${IN3D[id]}.glb`].map(u=>fetch(u)))).every(r=>r.ok)}catch{}
+ let ok=false;try{ok=(await Promise.all(['3d/index.html','3d/viewer.js','3d/model/body.glb',`3d/still-${IN3D[id]}.jpg`].map(u=>fetch(u)))).every(r=>r.ok)}catch{}
  if(!el.isConnected)return;
  if(!ok){el.querySelector('.three-msg').textContent='The 3D view needs signal the first time. After that it works offline.';return}
  const f=document.createElement('iframe');f.title=St.exById(id).name+' in 3D';const root=document.documentElement;f.src='3d/index.html?ex='+IN3D[id]+(root.classList.contains('focus')?'&look=wine':root.dataset.theme==='dark'?'&look=dark':'');f.onload=()=>el.querySelector('.three-msg')?.remove();el.append(f);
