@@ -1,4 +1,4 @@
-/* FORM service worker: precache local files, serve cache-first, refresh in background. */
+/* Reprise service worker: precache local files, serve cache-first, refresh in background. */
 const CACHE='form-v6';
 // The 3D files are big and rarely change, so they live in their own cache: saved on first open, then never downloaded again until this name changes.
 const CACHE3D='form-3d-v2',BODY='3d/model/body.glb'; // the body itself hasn't changed, so an update carries the saved copy over

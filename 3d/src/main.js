@@ -1,4 +1,4 @@
-// FORM in 3D: one body, one back squat. Bundled with esbuild into ../viewer.js (see ../README.md).
+// Reprise in 3D: one body, one back squat. Bundled with esbuild into ../viewer.js (see ../README.md).
 import {WebGLRenderer,Scene,PerspectiveCamera,Color,Vector2,Vector3,Vector4,Quaternion,Matrix4,Group,Mesh,CylinderGeometry,PlaneGeometry,MeshStandardMaterial,MeshBasicMaterial,ShaderMaterial,DirectionalLight,HemisphereLight,PMREMGenerator,NeutralToneMapping,AnimationMixer,WebGLRenderTarget,NoColorSpace} from 'three';
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
 import {OrbitControls} from 'three/addons/controls/OrbitControls.js';
@@ -12,7 +12,7 @@ import {EXERCISES,SHORT} from './exercises.js';
 const $=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)];
 const t0=performance.now();
 const asked=new URLSearchParams(location.search).get('ex'),EXID=Object.hasOwn(EXERCISES,asked)?asked:'squat',EX=EXERCISES[EXID],GROUPS=EX.groups;
-document.title=EX.title+' in 3D · FORM';$('h1').textContent=EX.title;$('#still').src=`still-${EXID}.jpg`;$('#still').alt=EX.alt;$('#view').setAttribute('aria-label',EX.aria+' Use the left and right arrow keys to turn it.');$('#hidden').textContent=EX.hidden;
+document.title=EX.title+' in 3D · Reprise';$('h1').textContent=EX.title;$('#still').src=`still-${EXID}.jpg`;$('#still').alt=EX.alt;$('#view').setAttribute('aria-label',EX.aria+' Use the left and right arrow keys to turn it.');$('#hidden').textContent=EX.hidden;
 const parts=id=>GROUPS[id]?GROUPS[id][2]:[id];
 const ROLES=Object.fromEntries(Object.entries(EX.roles).map(([r,l])=>[r,l.flatMap(parts)]));
 const groupOf=id=>Object.keys(GROUPS).find(k=>GROUPS[k][2].includes(id))||id;
@@ -70,7 +70,7 @@ function buildBar(){
  bar=new Group();const cy=(r,l,x,m)=>{const c=new Mesh(new CylinderGeometry(r,r,l,40),m);c.rotation.z=Math.PI/2;c.position.x=x;bar.add(c)};
  cy(.014,2.0,0,steel);for(const s of [-1,1]){cy(.025,.34,s*.85,steel);cy(.03,.02,s*.67,steel);cy(.225,.035,s*.71,dark);cy(.17,.04,s*.71,mid);cy(.06,.045,s*.71,steel);cy(.17,.03,s*.75,dark);cy(.05,.036,s*.75,steel)}
  scene.add(bar);plates.push(dark,mid);
- mixer.setTime(0);if(EX.bar==='hands'){root.updateMatrixWorld(true);setGrip();return}armsPose();
+ mixer.setTime(0);if(EX.hinge){root.updateMatrixWorld(true);setGrip();return}armsPose();
  const c=wp(B.Neck,V()).lerp(wp(B.LeftArm,V()).lerp(wp(B.RightArm,V()),.5),.35);barLocal=new Vector3(0,c.y+.02,c.z-.09).applyMatrix4(B.Spine2.matrixWorld.clone().invert());
  setGrip();
 }
@@ -79,7 +79,7 @@ function setGrip(){
   const h=wp(B[s+'Hand'],V()),m=V(),t=V();for(const k of ['Fingers1','Fingers2','Fingers3','Thumb3'])m.add(wp(B[s+k],t));m.multiplyScalar(.25).sub(h);
   grip[s]={q:B[s+'Hand'].getWorldQuaternion(Q()),off:m,fore:h.clone().sub(wp(B[s+'ForeArm'],V())).normalize()}}
 }
-const HX=EX.bar==='hands'?.255:.37,PLATE=.225,plates=[];
+const HX=EX.hinge?.25:.37,PLATE=.225,plates=[];
 // The clip is a squat without weight. With a bar on the back, balance needs the bar above the middle of the foot, so lean the trunk to put it there.
 const FOOT_Z=.085;
 function balance(){
@@ -87,25 +87,51 @@ function balance(){
   for(const n of ['Spine','Spine1'])setWorldQ(B[n],Q().setFromAxisAngle(X,a/2).multiply(B[n].getWorldQuaternion(Q())));
   setWorldQ(B.Neck,Q().setFromAxisAngle(X,-a*.8).multiply(B.Neck.getWorldQuaternion(Q())))}
 }
-// Deadlift: the bar hangs from straight arms, stays off the shins and thighs, and never goes below the plates' radius.
-let path; // how far forward the bar is through the rep: clear of the legs everywhere, then smoothed so it never swings
-function findPath(){const N=68,z=[],at=(a,i)=>a[(i+N)%N],span=[-4,-3,-2,-1,0,1,2,3,4];
- for(let i=0;i<N;i++){clipPose(clipLen*i/N);root.updateMatrixWorld(true);legs();z.push(hangBar().z)}
- const wide=z.map((_,i)=>Math.max(...span.map(d=>at(z,i+d))));path=wide.map((_,i)=>span.reduce((a,d)=>a+at(wide,i+d),0)/9)}
-function hangBar(){
- const H=wp(B.LeftUpLeg,V()),K=wp(B.LeftLeg,V()),A=wp(B.LeftFoot,V()),S=wp(B.LeftArm,V()),E=wp(B.LeftForeArm,V()),W=wp(B.LeftHand,V()),L=(S.distanceTo(E)+E.distanceTo(W))*.9993,g=grip.Left,p=new Vector3(0,.5,.14);
- let th=0;for(let i=0;i<8;i++){const o=g.off.clone().applyQuaternion(Q().setFromAxisAngle(X,th)),wx=HX-o.x-S.x,wz=p.z-o.z-S.z,wy=-Math.sqrt(Math.max(.01,L*L-wx*wx-wz*wz));p.y=Math.max(PLATE,S.y+wy+o.y);th=Math.atan2(wz,wy)-Math.atan2(g.fore.z,g.fore.y);
-  const front=(P,Q2,r)=>{const u=Math.min(1,Math.max(0,(p.y-P.y)/(Q2.y-P.y)));return P.z+(Q2.z-P.z)*u+r},s=Math.min(1,Math.max(0,(p.y-K.y+.06)/.12)),k=s*s*(3-2*s);
-  if(path){const f=time/clipLen*path.length,i=Math.floor(f),a=path[i%path.length];p.z=a+(path[(i+1)%path.length]-a)*(f-i)}else p.z=Math.max(EX.barZ,front(A,K,.048)*(1-k)+front(K,H,.09)*k)}
- return p}
+// ---- hinge lifts (deadlift). Built from the standing pose, not from a clip: the bar's height sets the shoulders (straight arms),
+// the knee and shin angles for that height set the hips, and the trunk turns as one flat piece between them. Angles follow Escamilla et al. 2000.
+const HG=EX.hinge,ease=x=>{x=Math.min(1,Math.max(0,x));return x*x*(3-2*x)};let rest,stand,zs;
+const keys=(k,u)=>{let i=1;while(i<k.length-1&&u>k[i][0])i++;const [a,b]=[k[i-1],k[i]],m=n=>{const l=k[n-1],r=k[n+1];return l&&r?(r[1]-l[1])/(r[0]-l[0]):0},h=b[0]-a[0],x=Math.min(1,Math.max(0,(u-a[0])/h)),x2=x*x,x3=x2*x;
+ return (2*x3-3*x2+1)*a[1]+(x3-2*x2+x)*h*m(i-1)+(3*x2-2*x3)*b[1]+(x3-x2)*h*m(i)};
+const mid=n=>{const a=wp(B['Left'+n],V());return a.set(0,(a.y+wp(B['Right'+n],V()).y)/2,(a.z+wp(B['Right'+n],V()).z)/2)};
+function moveHips(d){B.Hips.position.copy(B.Hips.parent.worldToLocal(wp(B.Hips,V()).add(d)));B.Hips.updateMatrixWorld(true)}
+function turnFeet(){if(EX.toes==null)return;for(const s of ['Left','Right']){const f=B[s+'Foot'],a=wp(f,V()),t=wp(B[s+'ToeBase'],V()),now=Math.atan2(t.x-a.x,t.z-a.z),want=(s==='Left'?1:-1)*EX.toes*Math.PI/180;setWorldQ(f,Q().setFromAxisAngle(new Vector3(0,1,0),want-now).multiply(f.getWorldQuaternion(Q())))}}
+// Put the hips where the knee has angle k (degrees), keeping the ankles where they are.
+function bendLegs(old){for(const s of ['Left','Right']){const [l1,l2,A,q]=old[s],sg=s==='Left'?1:-1,H=wp(B[s+'UpLeg'],V()),u=A.clone().sub(H),d=Math.min(u.length(),(l1+l2)*.9995);u.normalize();
+  const pole=new Vector3(sg*HG.knees,0,1);pole.addScaledVector(u,-pole.dot(u)).normalize();const x=(l1*l1-l2*l2+d*d)/(2*d),K=H.clone().addScaledVector(u,x).addScaledVector(pole,Math.sqrt(Math.max(0,l1*l1-x*x)));
+  swing(B[s+'UpLeg'],wp(B[s+'Leg'],V()).sub(H),K.clone().sub(H));const k1=wp(B[s+'Leg'],V());swing(B[s+'Leg'],wp(B[s+'Foot'],V()).sub(k1),A.clone().sub(k1));setWorldQ(B[s+'Foot'],q)}}
+function legsNow(){const o={};for(const s of ['Left','Right']){const H=wp(B[s+'UpLeg'],V()),K=wp(B[s+'Leg'],V()),A=wp(B[s+'Foot'],V());o[s]=[H.distanceTo(K),K.distanceTo(A),A,B[s+'Foot'].getWorldQuaternion(Q())]}return o}
+const reach=(l1,l2,k)=>Math.sqrt(l1*l1+l2*l2-2*l1*l2*Math.cos(k*Math.PI/180));
+function restore(){for(const [b,q,p] of rest){b.quaternion.copy(q);b.position.copy(p)}root.updateMatrixWorld(true)}
+function readyHinge(){
+ clipPose(clipLen*.44);root.updateMatrixWorld(true);turnFeet();rest=Object.values(B).map(b=>[b,b.quaternion.clone(),b.position.clone()]);
+ const old=legsNow(),[l1,l2,A]=old.Left,H=wp(B.LeftUpLeg,V()),d=reach(l1,l2,EX.tall);moveHips(new Vector3(0,A.y+Math.sqrt(d*d-(H.x-A.x)**2-(H.z-A.z)**2)-H.y,0));bendLegs(old);
+ rest=Object.values(B).map(b=>[b,b.quaternion.clone(),b.position.clone()]);const S=mid('Arm'),h=mid('UpLeg');
+ const a=wp(B.LeftArm,V()),e=wp(B.LeftForeArm,V()),w=wp(B.LeftHand,V()),r=reach(l1,l2,EX.tall);stand={S,h,T:S.distanceTo(h),phi:Math.atan2(S.z-h.z,S.y-h.y),L:(a.distanceTo(e)+e.distanceTo(w))*.9993,sx:a.x,A,dx:H.x-A.x,l1,l2,shin:(Math.atan2(h.y-A.y,h.z-A.z)-atAnkle(l1,l2,r))*180/Math.PI};
+ // the bar's height when standing, then its path: clear of the legs everywhere, and smooth
+ let y=.8;for(let i=0;i<8;i++)y+=S.y-shoulderY(y,EX.barZ);stand.top=y;const N=40;zs=Array(N+1).fill(EX.barZ);
+ for(let n=0;n<3;n++){const z=zs.map((_,i)=>{hinge(i/N);return Math.max(EX.barZ,clear(barY(i/N)))}),near=(a,i,f)=>f([-4,-3,-2,-1,0,1,2,3,4].map(d=>a[Math.min(N,Math.max(0,i+d))]));const wide=z.map((_,i)=>near(z,i,v=>Math.max(...v)));zs=wide.map((_,i)=>near(wide,i,v=>v.reduce((a,b)=>a+b)/9))}}
+const barY=u=>PLATE+(stand.top-PLATE)*u,barZ=u=>{const f=u*(zs.length-1),i=Math.min(zs.length-2,Math.floor(f));return zs[i]+(zs[i+1]-zs[i])*(f-i)};
+// How high the shoulders are when straight arms hold the bar at (y,z). `sz` is how far forward the shoulders are.
+function shoulderY(y,z,sz=stand.S.z){const g=grip.Left;let th=0,sy=y+.55;for(let i=0;i<6;i++){const o=g.off.clone().applyQuaternion(Q().setFromAxisAngle(X,th)),wx=HX-o.x-stand.sx,wz=z-o.z-sz,wy=-Math.sqrt(Math.max(.01,stand.L**2-wx*wx-wz*wz));sy=y-o.y-wy;th=Math.atan2(wz,wy)-Math.atan2(g.fore.z,g.fore.y)}return sy}
+// Front of the shin, knee or thigh at the bar's height.
+function clear(y){const K=wp(B.LeftLeg,V()),A=wp(B.LeftFoot,V()),H=wp(B.LeftUpLeg,V()),f=(P,R,r)=>{const u=Math.min(1,Math.max(0,(y-P.y)/(R.y-P.y)));return P.z+(R.z-P.z)*u+r},k=ease((y-K.y+.06)/.12);return f(A,K,.048)*(1-k)+f(K,H,.09)*k}
+// Angle at the ankle between the shin and the line to the hip, for a leg that is d long.
+const atAnkle=(l1,l2,d)=>Math.acos(Math.min(1,(l2*l2+d*d-l1*l1)/(2*l2*d)));
+function hinge(u){restore();const {h,T,phi,A,dx,l1,l2,shin}=stand,y=barY(u),z=barZ(u),r=reach(l1,l2,keys([...HG.knee,[1,EX.tall]],u)),d=Math.sqrt(r*r-dx*dx),
+  at=keys([...HG.shin,[1,shin]],u)*Math.PI/180+atAnkle(l1,l2,r),hy=A.y+d*Math.sin(at),hz=A.z+d*Math.cos(at),old=legsNow();
+ // tip the trunk until straight arms just reach the bar
+ let a=phi-.02,b=1.5;for(let i=0;i<30;i++){const m=(a+b)/2;if(hy+T*Math.cos(m)>shoulderY(y,z,hz+T*Math.sin(m)))a=m;else b=m}const lean=(a+b)/2-phi;
+ setWorldQ(B.Hips,Q().setFromAxisAngle(X,lean).multiply(B.Hips.getWorldQuaternion(Q())));const c=mid('UpLeg');moveHips(new Vector3(0,hy-c.y,hz-c.z));bendLegs(old);
+ for(const [n,k] of [['Neck',.3],['Head',.12]])setWorldQ(B[n],Q().setFromAxisAngle(X,-lean*k).multiply(B[n].getWorldQuaternion(Q())))}
+const lifted=f=>{const [a,b,c]=EX.phases;return f<a[0]?ease(f/a[0]):f<b[0]?1:f<c[0]?1-ease((f-b[0])/(c[0]-b[0])):0};
 function holdBar(){let p;
- if(EX.bar==='hands')p=hangBar();else{armsPose();balance();p=barLocal.clone().applyMatrix4(B.Spine2.matrixWorld);p.x=0}
+ if(HG){const u=lifted(time/clipLen);p=new Vector3(0,barY(u),barZ(u))}else{armsPose();balance();p=barLocal.clone().applyMatrix4(B.Spine2.matrixWorld);p.x=0}
  bar.position.copy(p);for(const s of ['Left','Right'])arm(s,p)}
 function arm(s,p){const sg=s==='Left'?1:-1,g=grip[s];let th=0;
   for(let it=0;it<3;it++){
    const hq=Q().setFromAxisAngle(X,th),tgt=new Vector3(sg*HX,p.y,p.z).sub(g.off.clone().applyQuaternion(hq));
    const S=wp(B[s+'Arm'],V()),E=wp(B[s+'ForeArm'],V()),W=wp(B[s+'Hand'],V()),l1=S.distanceTo(E),l2=E.distanceTo(W),d=tgt.clone().sub(S),len=Math.min(d.length(),(l1+l2)*.9998),u=d.normalize();
-   const pole=EX.bar==='hands'?new Vector3(sg*.5,0,-1):new Vector3(sg*.45,-1,-.35);pole.addScaledVector(u,-pole.dot(u)).normalize();
+   const pole=HG?new Vector3(sg*.5,0,-1):new Vector3(sg*.45,-1,-.35);pole.addScaledVector(u,-pole.dot(u)).normalize();
    const x=(l1*l1-l2*l2+len*len)/(2*len),h=Math.sqrt(Math.max(0,l1*l1-x*x)),E2=S.clone().addScaledVector(u,x).addScaledVector(pole,h);
    swing(B[s+'Arm'],E.sub(S),E2.sub(S));const e=wp(B[s+'ForeArm'],V());swing(B[s+'ForeArm'],wp(B[s+'Hand'],V()).sub(e),tgt.sub(e));
    const f=wp(B[s+'Hand'],V()).sub(wp(B[s+'ForeArm'],V())).normalize();th=Math.atan2(f.z,f.y)-Math.atan2(g.fore.z,g.fore.y);
@@ -127,14 +153,14 @@ function hipY(){return (wp(B.LeftUpLeg,V()).y+wp(B.RightUpLeg,V()).y)/2}
 function findRange(){let lo=9,hi=-9,top=0;for(let i=0;i<=60;i++){clipPose(clipLen*i/60*.999);root.updateMatrixWorld(true);const y=hipY();lo=Math.min(lo,y);if(y>hi+1e-5){hi=y;top=i}}
  clipPose(clipLen*top/60*.999);root.updateMatrixWorld(true);const H=wp(B.LeftUpLeg,V()),K=wp(B.LeftLeg,V()),A=wp(B.LeftFoot,V()),a=H.distanceTo(K),b=K.distanceTo(A),d=Math.sqrt(a*a+b*b-2*a*b*Math.cos(EX.tall*Math.PI/180)),flat=Math.hypot(H.x-A.x,H.z-A.z);
  range=[lo,hi,Math.sqrt(d*d-flat*flat)+A.y-H.y]}
-function legs(){const [lo,hi,up]=range,k=(hipY()-lo)/(hi-lo),dy=EX.low.y+(up-EX.low.y)*k,dz=EX.low.z*(1-k)**9,old={};
+function legs(){const [lo,hi,up]=range,k=(hipY()-lo)/(hi-lo),dy=EX.low.y+(up-EX.low.y)*k,old={};
  for(const s of ['Left','Right'])old[s]=[wp(B[s+'UpLeg'],V()),wp(B[s+'Leg'],V()),wp(B[s+'Foot'],V()),B[s+'Foot'].getWorldQuaternion(Q())];
- const h=wp(B.Hips,V());h.y+=dy;h.z+=dz;B.Hips.position.copy(B.Hips.parent.worldToLocal(h));B.Hips.updateMatrixWorld(true);
+ const h=wp(B.Hips,V());h.y+=dy;B.Hips.position.copy(B.Hips.parent.worldToLocal(h));B.Hips.updateMatrixWorld(true);
  for(const s of ['Left','Right']){const [H0,K0,A,q]=old[s],l1=H0.distanceTo(K0),l2=K0.distanceTo(A),H=wp(B[s+'UpLeg'],V()),u=A.clone().sub(H),d=Math.min(u.length(),(l1+l2)*.9995);u.normalize();
   const pole=K0.clone().sub(H0);pole.addScaledVector(u,-pole.dot(u)).normalize();
   const x=(l1*l1-l2*l2+d*d)/(2*d),K=H.clone().addScaledVector(u,x).addScaledVector(pole,Math.sqrt(Math.max(0,l1*l1-x*x)));
   swing(B[s+'UpLeg'],wp(B[s+'Leg'],V()).sub(H),K.clone().sub(H));const k1=wp(B[s+'Leg'],V());swing(B[s+'Leg'],wp(B[s+'Foot'],V()).sub(k1),A.clone().sub(k1));setWorldQ(B[s+'Foot'],q)}}
-function pose(){const f=time/clipLen;clipPose(Math.min(time,clipLen-.0001));root.updateMatrixWorld(true);legs();holdBar();
+function pose(){const f=time/clipLen;if(HG)hinge(lifted(f));else{clipPose(Math.min(time,clipLen-.0001));root.updateMatrixWorld(true);turnFeet();legs()}holdBar();
  const p=PHASES.find(p=>f<p[0]);if($('#phase').textContent!==p[1]){$('#phase').textContent=p[1];$('#cue').textContent=p[2]}
  $('#scrub').value=Math.round(f*1000);$('#scrub').setAttribute('aria-valuetext',p[1]);dirty=true}
 
@@ -182,7 +208,7 @@ async function start(){
   DATA=await names;lists();setup();const L=new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
   const [b,c]=await Promise.all([L.loadAsync('model/body.glb'),L.loadAsync(`model/${EXID}.glb`)]);
   root=b.scene;scene.add(root);mixer=new AnimationMixer(root);mixer.clipAction(c.animations[0]).play();clipLen=c.animations[0].duration;
-  adopt();buildBar();findRange();if(EX.bar==='hands')findPath();wire();resize(true);paint();pose();setPlay(playing);
+  adopt();buildBar();if(HG)readyHinge();else findRange();wire();resize(true);paint();pose();setPlay(playing);
   renderer.render(scene,camera);loadS=(performance.now()-t0)/1000;$('#status').textContent='';document.body.classList.add('ready');$('#ran').textContent=`Ready in ${loadS.toFixed(1)} s. Press Play to measure smoothness.`;
   requestAnimationFrame(t=>{last=t;tick(t)});
   // Save the other exercises too, so they open without signal.

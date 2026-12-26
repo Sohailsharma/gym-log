@@ -1,4 +1,4 @@
-/* FORM design system. Porcelain, burgundy and persimmon; hairlines instead of cards.
+/* Reprise design system. Porcelain, burgundy and persimmon; hairlines instead of cards.
    Anton is for workout letters, titles and numbers. Everything else is the system font. */
 @font-face{font-family:"FORM Display";src:url(../fonts/anton.woff2) format("woff2");font-weight:400;font-display:swap}
 :root{

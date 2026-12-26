@@ -1,6 +1,10 @@
-# FORM in 3D
+# Reprise in 3D
 
-One muscle body doing barbell lifts: `?ex=squat` or `?ex=deadlift`. Each exercise is a block in `src/exercises.js`, a clip in `model/` and a still picture. FORM opens this page in a full-screen panel from the exercise (`IN3D` and `open3d` in `../js/ui.js`), and it also works on its own.
+One muscle body doing barbell lifts: `?ex=squat` or `?ex=deadlift`. Each exercise is a block in `src/exercises.js`, a clip in `model/` and a still picture. Reprise opens this page in a full-screen panel from the exercise (`IN3D` and `open3d` in `../js/ui.js`), and it also works on its own.
+
+The squat plays its clip. The deadlift is worked out from knee and shin angles in its `hinge` block (after Escamilla et al. 2000, adjusted to this body's proportions); its clip only gives the standing pose and the timing.
+
+The app was called FORM before, so saved data, caches and code keep `form-` names. Do not rename those: logs would be lost.
 
 Build after editing `src/` (no other build step exists in this repository):
 
