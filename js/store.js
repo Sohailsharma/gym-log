@@ -1,4 +1,4 @@
-/* Reprise — data model, persistence (IndexedDB), migration, training + nutrition logic. */
+/* Myocardium — data model, persistence (IndexedDB), migration, training + nutrition logic. */
 (function(){
 const D=window.FORM_DEFAULTS;
 const clone=o=>JSON.parse(JSON.stringify(o));
@@ -278,14 +278,14 @@ function proteinPrices(days=90){const a=new Date();a.setDate(a.getDate()-days);c
 const DAY=864e5;
 function backupDue(){const s=S.settings,now=Date.now();if(!S.sessions.length||(s.backupSnooze||0)>now)return false;return s.lastBackup?now-s.lastBackup>30*DAY:now-S.created>7*DAY}
 async function exportData(){
- return{app:'Reprise',format:'form-backup',version:SCHEMA,exportedAt:new Date().toISOString(),
+ return{app:'Myocardium',format:'form-backup',version:SCHEMA,exportedAt:new Date().toISOString(),
   data:{settings:S.settings,program:S.program,exOverrides:S.exOverrides,customEx:S.customEx,prog:S.prog,active:S.active,plan:S.plan,dayTypes:S.dayTypes,
    sessions:S.sessions,entries:S.entries,foods:S.foods,meals:S.meals,weights:S.weights,supps:S.supps,suppLog:S.suppLog,buys:S.buys}};
 }
 function validateBackup(b){
  const errs=[];if(!b||typeof b!=='object')return['Not a JSON object.'];
- if(b.format!=='form-backup')errs.push('This is not a Reprise backup file.');
- if(typeof b.version!=='number')errs.push('Missing version.');else if(b.version>SCHEMA)errs.push('Made by a newer version of Reprise.');
+ if(b.format!=='form-backup')errs.push('This is not a Myocardium backup file.');
+ if(typeof b.version!=='number')errs.push('Missing version.');else if(b.version>SCHEMA)errs.push('Made by a newer version of Myocardium.');
  const d=b.data||{};const arr=['sessions','entries','foods','meals','weights','supps','suppLog','buys'];
  for(const k of arr)if(d[k]!=null&&!Array.isArray(d[k]))errs.push(`"${k}" should be a list.`);
  for(const k of arr)for(const r of d[k]||[])if(!r||typeof r.id!=='string'){errs.push(`A record in "${k}" has no id.`);break}

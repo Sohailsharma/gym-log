@@ -1,7 +1,7 @@
-/* Reprise — generic defaults only. No personal data lives in this file:
+/* Myocardium — generic defaults only. No personal data lives in this file:
    everything the person changes is stored on their device. */
 (function(){
-const APP_NAME='Reprise';
+const APP_NAME='Myocardium';
 // id, name, group, icon, sets, lo, hi, rest(s), kind, aliases
 const E=(id,name,group,icon,sets,lo,hi,rest,kind,aliases=[])=>({id,name,group,icon,sets,lo,hi,rest,kind,aliases});
 const EXERCISES=[
