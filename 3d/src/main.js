@@ -1,4 +1,4 @@
-// Reprise in 3D: one body, one block per exercise. Bundled with esbuild into ../viewer.js (see ../README.md).
+// Myocardium in 3D: one body, one block per exercise. Bundled with esbuild into ../viewer.js (see ../README.md).
 import {WebGLRenderer,Scene,PerspectiveCamera,Color,Vector2,Vector3,Vector4,Quaternion,Matrix4,Group,Mesh,BoxGeometry,CylinderGeometry,PlaneGeometry,MeshStandardMaterial,MeshBasicMaterial,SphereGeometry,ShaderMaterial,DirectionalLight,HemisphereLight,PMREMGenerator,NeutralToneMapping,AnimationMixer,WebGLRenderTarget,NoColorSpace} from 'three';
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
 import {OrbitControls} from 'three/addons/controls/OrbitControls.js';
@@ -12,7 +12,7 @@ import {EXERCISES,SHORT} from './exercises.js';
 const $=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)];
 const t0=performance.now();
 const asked=new URLSearchParams(location.search).get('ex'),EXID=Object.hasOwn(EXERCISES,asked)?asked:'squat',EX=EXERCISES[EXID],GROUPS=EX.groups;
-document.title=EX.title+' in 3D · Reprise';$('h1').textContent=EX.title;$('#still').src=`still-${EXID}.jpg`;$('#still').alt=EX.alt;$('#view').setAttribute('aria-label',EX.aria+' Use the left and right arrow keys to turn it.');$('#hidden').textContent=EX.hidden;
+document.title=EX.title+' in 3D · Myocardium';$('h1').textContent=EX.title;$('#still').src=`still-${EXID}.jpg`;$('#still').alt=EX.alt;$('#view').setAttribute('aria-label',EX.aria+' Use the left and right arrow keys to turn it.');$('#hidden').textContent=EX.hidden;
 const parts=id=>GROUPS[id]?GROUPS[id][2]:[id];
 const ROLES=Object.fromEntries(Object.entries(EX.roles).map(([r,l])=>[r,l.flatMap(parts)]));
 const groupOf=id=>Object.keys(GROUPS).find(k=>GROUPS[k][2].includes(id))||id;
