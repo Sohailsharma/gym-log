@@ -1,4 +1,4 @@
-/* FORM — UI: rendering, interactions, charts, sheets, timer. */
+/* Reprise — UI: rendering, interactions, charts, sheets, timer. */
 (function(){
 const St=window.FORM_STORE,{S,U}=St,D=window.FORM_DEFAULTS,I=window.FORM_ICONS;
 const $=s=>document.querySelector(s);
@@ -43,20 +43,20 @@ function confirmSheet(title,text,action,danger,extra=''){return new Promise(res=
  })})}
 
 /* ---------- the 3D view: a separate page in a full-screen panel, so an open workout and its timer carry on underneath ---------- */
-const IN3D={'back-squat':'3d/index.html'};
+const IN3D={'back-squat':'squat','deadlift':'deadlift'};
 const btn3d=id=>IN3D[id]?`<button type="button" class="btn see3d" data-3d="${esc(id)}">See it in 3D</button>`:'';
 async function open3d(id){
  if($('#three'))return;const from=document.activeElement,el=document.createElement('div');el.id='three';
  el.setAttribute('role','dialog');el.setAttribute('aria-modal','true');el.setAttribute('aria-label',St.exById(id).name+' in 3D');
- el.innerHTML='<div class="three-hd"><button type="button" class="btn sm ghost" data-back>← Back to FORM</button></div><p class="fine three-msg" role="status">Loading the 3D view…</p>';
+ el.innerHTML='<div class="three-hd"><button type="button" class="btn sm ghost" data-back>← Back to Reprise</button></div><p class="fine three-msg" role="status">Loading the 3D view…</p>';
  const rest=[...document.body.children].filter(n=>!n.inert);document.body.append(el);rest.forEach(n=>n.inert=true);el.querySelector('[data-back]').focus({preventScroll:true});
  const key=e=>{if(e.key==='Escape'){e.stopImmediatePropagation();close()}},msg=e=>{if(e.origin===location.origin&&e.data==='form3d-close')close()};
  function close(){try{el.querySelector('iframe').contentWindow.FORM3D.stop()}catch{}el.remove();rest.forEach(n=>n.inert=false);document.removeEventListener('keydown',key,true);removeEventListener('message',msg);if(from&&from.isConnected)from.focus({preventScroll:true})}
  el.querySelector('[data-back]').onclick=close;document.addEventListener('keydown',key,true);addEventListener('message',msg);
- let ok=false;try{ok=(await Promise.all([IN3D[id],'3d/viewer.js'].map(u=>fetch(u)))).every(r=>r.ok)}catch{}
+ let ok=false;try{ok=(await Promise.all(['3d/index.html','3d/viewer.js','3d/model/body.glb',`3d/model/${IN3D[id]}.glb`].map(u=>fetch(u)))).every(r=>r.ok)}catch{}
  if(!el.isConnected)return;
  if(!ok){el.querySelector('.three-msg').textContent='The 3D view needs signal the first time. After that it works offline.';return}
- const f=document.createElement('iframe');f.title=St.exById(id).name+' in 3D';const root=document.documentElement;f.src=IN3D[id]+(root.classList.contains('focus')?'?look=wine':root.dataset.theme==='dark'?'?look=dark':'');f.onload=()=>el.querySelector('.three-msg')?.remove();el.append(f);
+ const f=document.createElement('iframe');f.title=St.exById(id).name+' in 3D';const root=document.documentElement;f.src='3d/index.html?ex='+IN3D[id]+(root.classList.contains('focus')?'&look=wine':root.dataset.theme==='dark'?'&look=dark':'');f.onload=()=>el.querySelector('.three-msg')?.remove();el.append(f);
 }
 document.addEventListener('click',e=>{const b=e.target.closest('[data-3d]');if(b)open3d(b.dataset['3d'])});
 
@@ -149,7 +149,7 @@ function vToday(){
  ${last&&!doneToday.length||prog.length?`<section class="panel"><div class="ph"><h2>Lately</h2><button type="button" class="link" data-a="go-progress">Progress</button></div>
   ${last&&!doneToday.length?`<div class="li"><div class="sp"><b>${esc(last.day)}, ${esc(last.title||'Workout')}</b><p class="fine">${fmtDate(last.date)}, ${St.sessionSets(last)} sets, ${dur(St.sessionDuration(last))}</p></div></div>`:''}
   ${prog.map(p=>{const ex=St.exById(p.ex);const d=p.to-p.from;return`<div class="li"><div class="sp"><b>${esc(ex.name)}</b><p class="fine">${U.show(p.from)} to ${U.show(p.to)} ${U.label()}</p></div><span class="delta ${d>0?'up':''}">${d>0?'+':d<0?'−':''}${U.show(Math.abs(d))}</span></div>`}).join('')}</section>`:''}
- ${!matchMedia('(display-mode: standalone)').matches&&!navigator.standalone&&!localStorage.getItem('form-install-hide')?`<section class="panel"><div class="ph"><h2>Put FORM on your Home Screen</h2><button type="button" class="link" data-a="install-hide">Hide</button></div><p class="fine">In Safari, tap Share, then “Add to Home Screen”. It then opens full screen and works offline.</p></section>`:''}</div></div>`;
+ ${!matchMedia('(display-mode: standalone)').matches&&!navigator.standalone&&!localStorage.getItem('form-install-hide')?`<section class="panel"><div class="ph"><h2>Put Reprise on your Home Screen</h2><button type="button" class="link" data-a="install-hide">Hide</button></div><p class="fine">In Safari, tap Share, then “Add to Home Screen”. It then opens full screen and works offline.</p></section>`:''}</div></div>`;
 }
 const barBlock=(kg,ex)=>`<div class="barb">${barSVG(kg)}<p>${kg==null?`${esc(ex.name)}: no weight logged yet`:`${esc(ex.name)}: ${esc(load(kg).text)}`}</p></div>`;
 
@@ -391,7 +391,7 @@ function foodEditor(food,after){
   <label class="lbl">Values are</label><div class="seg small" role="radiogroup">${[['100g','Per 100 g'],['serving','Per serving']].map(([k,l])=>`<button type="button" role="radio" aria-checked="${f.per===k}" data-per="${k}">${l}</button>`).join('')}</div>
   <div class="grid3"><div><label class="lbl" for="fk">kcal</label><input id="fk" inputmode="decimal" value="${f.kcal}"></div><div><label class="lbl" for="fp">Protein g</label><input id="fp" inputmode="decimal" value="${f.p}"></div><div><label class="lbl" for="fs">Serving g</label><input id="fs" inputmode="decimal" value="${f.servingG||''}"></div></div>
   <label class="lbl" for="fst">Weighed</label><select id="fst">${[['','Not relevant'],['raw','Raw / dry'],['cooked','Cooked']].map(([k,l])=>`<option value="${k}" ${f.state===k?'selected':''}>${l}</option>`).join('')}</select>
-  <details class="batch"><summary>Recipe batch calculator</summary><p class="fine">For homemade dishes like khichdi: add up the whole pot, weigh it cooked, and FORM works out per 100 g.</p><div class="grid3"><div><label class="lbl" for="bk">Pot kcal</label><input id="bk" inputmode="decimal"></div><div><label class="lbl" for="bp">Pot protein g</label><input id="bp" inputmode="decimal"></div><div><label class="lbl" for="bw">Cooked g</label><input id="bw" inputmode="decimal"></div></div><button type="button" class="btn sm" data-batch>Fill per 100 g</button></details>
+  <details class="batch"><summary>Recipe batch calculator</summary><p class="fine">For homemade dishes like khichdi: add up the whole pot, weigh it cooked, and Reprise works out per 100 g.</p><div class="grid3"><div><label class="lbl" for="bk">Pot kcal</label><input id="bk" inputmode="decimal"></div><div><label class="lbl" for="bp">Pot protein g</label><input id="bp" inputmode="decimal"></div><div><label class="lbl" for="bw">Cooked g</label><input id="bw" inputmode="decimal"></div></div><button type="button" class="btn sm" data-batch>Fill per 100 g</button></details>
   <div class="row2">${food?'<button type="button" class="btn ghost danger-t" data-del>Delete food</button>':''}<button type="button" class="btn pri" data-ok>Save food</button></div>`,sh=>{
   let per=f.per;sh.addEventListener('click',async e=>{const b=e.target.closest('button');if(!b)return;
    if(b.dataset.per){per=b.dataset.per;sh.querySelectorAll('[data-per]').forEach(x=>x.setAttribute('aria-checked',x.dataset.per===per))}
@@ -555,7 +555,7 @@ function settingsSheet(){
  <p class="lbl">Suggested weight jumps (${U.label()})</p><div class="grid2">${kinds.map(([k,l])=>`<div><label class="lbl" for="inc-${k}">${l}</label><input id="inc-${k}" inputmode="decimal" value="${esc(U.show(inc[k]))}"></div>`).join('')}</div>
  <label class="toggle"><input type="checkbox" id="snd" ${s.sound?'checked':''}> Timer sound</label><label class="toggle"><input type="checkbox" id="vib" ${s.vibrate?'checked':''}> Vibration (where the phone supports it)</label><label class="toggle"><input type="checkbox" id="awk" ${s.awake!==false?'checked':''}> Keep the screen on during workouts</label>
  <div class="row2"><button type="button" class="btn pri" data-save>Save settings</button></div>
- <h3 class="sub-h">Backup</h3><p class="fine">Your data lives only on this device (${S.storage==='indexeddb'?'IndexedDB':'local storage'}). Clearing Safari website data or deleting the app erases it. FORM reminds you to back up once a month. ${s.lastBackup?`Last backup: ${esc(new Date(s.lastBackup).toLocaleDateString(undefined,{day:'numeric',month:'long',year:'numeric'}))}.`:'No backup yet.'}</p>
+ <h3 class="sub-h">Backup</h3><p class="fine">Your data lives only on this device (${S.storage==='indexeddb'?'IndexedDB':'local storage'}). Clearing Safari website data or deleting the app erases it. Reprise reminds you to back up once a month. ${s.lastBackup?`Last backup: ${esc(new Date(s.lastBackup).toLocaleDateString(undefined,{day:'numeric',month:'long',year:'numeric'}))}.`:'No backup yet.'}</p>
  <div class="row2"><button type="button" class="btn" data-export>Export backup</button><button type="button" class="btn ghost" data-copy>Copy as text</button></div>
  <label class="btn ghost wide file">Restore from backup…<input type="file" id="imp" accept="application/json,.json" hidden></label>
  <p class="fine">Restoring replaces everything on this device with the backup's contents, after you confirm.</p>
@@ -580,7 +580,7 @@ function settingsSheet(){
 }
 async function backedUp(){S.settings.lastBackup=Date.now();delete S.settings.backupSnooze;await St.kv('settings',S.settings);render()}
 async function backup(){ // share sheet on phones (Save to Files, AirDrop), plain download elsewhere
- const text=JSON.stringify(await St.exportData(),null,1),name=`form-backup-${St.ymd()}.json`;
+ const text=JSON.stringify(await St.exportData(),null,1),name=`reprise-backup-${St.ymd()}.json`;
  try{const f=new File([text],name,{type:'application/json'});if(matchMedia('(pointer:coarse)').matches&&navigator.canShare&&navigator.canShare({files:[f]})){await navigator.share({files:[f]});await backedUp();return toast('Backup saved')}}catch(e){if(e&&e.name==='AbortError')return}
  const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([text],{type:'application/json'}));a.download=name;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},1000);await backedUp();toast('Backup file created')}
 /* keep the screen on while a workout is running */
@@ -712,7 +712,7 @@ function render(){
  drawTimer();keepAwake();
 }
 async function boot(){
- try{await St.load()}catch(e){view.innerHTML=`<section class="empty"><h1 class="title">Storage unavailable</h1><p>FORM couldn't open on-device storage. Private Browsing can block it. Details: ${esc(e&&e.message)}</p></section>`;return}
+ try{await St.load()}catch(e){view.innerHTML=`<section class="empty"><h1 class="title">Storage unavailable</h1><p>Reprise couldn't open on-device storage. Private Browsing can block it. Details: ${esc(e&&e.message)}</p></section>`;return}
  applyTheme();const r=location.hash.slice(1);route=ROUTES.includes(r)?r:'today';
  if(S.newer)toast('This backup or data came from a newer version.');
  render();

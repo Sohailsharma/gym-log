@@ -1,4 +1,4 @@
-/* FORM — exercise icon registry.
+/* Reprise — exercise icon registry.
    Every icon: 32×32 viewBox, 2.2px round stroke, no fill unless noted.
    Abstract editorial glyphs: implement + body position, not anatomy. */
 (function(){

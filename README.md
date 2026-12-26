@@ -1,11 +1,11 @@
-# FORM
+# Reprise
 
 A private, offline training and food log, built as a Progressive Web App. Plain HTML, CSS and JavaScript with no build step, no external scripts, fonts or images, and no network requests other than loading its own files.
 
 ## Install on iPhone
 1. Open the site in **Safari**.
 2. Tap **Share**, then **Add to Home Screen**, then **Add**.
-3. Open FORM from the Home Screen. After the first load it works offline.
+3. Open Reprise from the Home Screen. After the first load it works offline.
 
 ## Run locally
 ```
