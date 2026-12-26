@@ -9,6 +9,18 @@ const prone=(tip,y,z,foot)=>{const a=tip*D,c=Math.cos(a),n=Math.sin(a),at=(l,o)=
 const slerp=(a,b,u)=>{const n=v=>{const l=Math.hypot(...v);return v.map(x=>x/l)},p=n(a),q=n(b),t=Math.acos(p[0]*q[0]+p[1]*q[1]+p[2]*q[2]),k=Math.sin((1-u)*t)/Math.sin(t),m=Math.sin(u*t)/Math.sin(t);return p.map((x,i)=>x*k+q[i]*m)};
 // The thumb direction `t`, turned square to the forearm `f` so the wrist stays straight.
 const square=(t,f)=>{const k=(f[0]*t[0]+f[1]*t[1]+f[2]*t[2])/(f[0]**2+f[1]**2+f[2]**2);return t.map((x,i)=>x-k*f[i])};
+// Lifts where the legs move. Thigh and shin lengths of this body, and a point on the sole seen from the ankle when the foot is pitched `p` degrees.
+const THIGH=.424,SHIN=.395,mix=(a,b,u)=>a+(b-a)*u,span=k=>Math.sqrt(THIGH**2+SHIN**2+2*THIGH*SHIN*Math.cos(k*D)); // hip to ankle when the knee is bent k degrees
+const sole=(p,y,z)=>[y*Math.cos(p*D)+z*Math.sin(p*D),z*Math.cos(p*D)-y*Math.sin(p*D)];
+// Heel raises: the ball of the foot stays at [y,z] and the ankle turns around it.
+const heel=(p,y,z)=>{const [a,b]=sole(p,-.052,.102);return[y-a,z-b]};
+const press=u=>{const d=mix(span(90),span(13),u);return{tip:-38,hip:[.56,-.4],foot:[.15,.6,-.4+Math.sqrt(d*d-.04**2)],pitch:68,knees:.22,pole:[1,.1]}};
+const curl=u=>({tip:-8,hip:[.64,-.2],foot:[.11,.64-SHIN*Math.sin(mix(5,95,u)*D),.222+SHIN*Math.cos(mix(5,95,u)*D)],pitch:90-mix(5,95,u)+4,knees:.05,pole:[1,.25]}),shin=(u,l,o)=>{const a=mix(5,95,u)*D;return[.64-l*Math.sin(a)-o*Math.cos(a),.222+l*Math.cos(a)-o*Math.sin(a)]};
+const thrust=u=>{const a=mix(52,4,u)*D;return{tip:-90+a/D,hip:[.385-.3*Math.sin(a)+.115*Math.cos(a),.3*Math.cos(a)+.115*Math.sin(a)-.2],foot:[.16,.063,.52],pitch:0,knees:.3,pole:[1,.6],neck:mix(8,24,u)}};
+const stand=u=>{const p=mix(14,-32,u),[y,z]=heel(p,.131,.16),d=span(5);return{tip:1,hip:[y+Math.sqrt(d*d-(.13-z)**2-.02**2),.13],foot:[.11,y,z],pitch:p,toe:0,knees:.15}};
+const sit=u=>{const p=mix(18,-30,u),[y,z]=heel(p,.151,.24);return{tip:4,hip:[.6,-.26],foot:[.12,y,z],pitch:p,toe:0,knees:.05,pole:[1,.6]}};
+const crunch=u=>({tip:24,hip:[.10+THIGH*Math.cos(33*D),.1-THIGH*Math.sin(33*D)],foot:[.13,.1,.1-SHIN],pitch:-158,knees:.1,curl:mix(-10,68,u),neck:mix(0,14,u)});
+const thrustBar=u=>{const b=thrust(u),t=b.tip*D,o=.14;return[b.hip[0]-o*Math.sin(t),b.hip[1]+o*Math.cos(t)]};
 export const EXERCISES={
  squat:{
   title:'Back squat',word:'squat',alt:'Muscle body in a back squat with the thighs in red',aria:'Muscle body doing a barbell back squat.',tall:174,low:{y:-.045},toes:28,view:{h:2.02,w:1.42,y:.86},
@@ -150,5 +162,57 @@ export const EXERCISES={
   phases:[[.4,'Pressing','Press forward. Keep your back and shoulder blades on the pad.'],[.48,'Out','Arms nearly straight, without locking hard.'],[.9,'Returning','Come back slowly until the handles are level with your chest.'],[1.01,'Start','Handles level with mid chest. Feet flat.']],
   roles:{primary:['chest'],secondary:['deltoid_anterior','triceps'],stabilizer:['serratus_anterior','grip']},
   groups:{chest:['Chest','Front of the ribcage. It brings the upper arm forward and across the body.',['pectoralis_major_sternocostal','pectoralis_major_clavicular','pectoralis_major_abdominal']],triceps:['Triceps','Back of the upper arm. They straighten the elbow.',TRI],grip:['Grip','Forearm muscles that hold the handles and keep the wrists straight.',GRIP]},
-  hidden:'In two small studies, a machine worked the main chest about as much as a flat barbell press.'}};
-export const SHORT={adductor_magnus:'Inner thigh',rectus_abdominis:'Abs',external_oblique:'Obliques',trapezius_middle:'Mid traps',flexor_digitorum_superficialis:'Grip',deltoid_anterior:'Front delts',trapezius_upper:'Upper traps',serratus_anterior:'Serratus',pectoralis_major_clavicular:'Upper chest',infraspinatus:'Rear cuff',brachioradialis:'Outer forearm',deltoid_lateral:'Side delts',deltoid_posterior:'Rear delts',latissimus_dorsi:'Lats',teres_major:'Teres major',teres_minor:'Teres minor',triceps_brachii_long_head:'Long triceps'};
+  hidden:'In two small studies, a machine worked the main chest about as much as a flat barbell press.'},
+ 'leg-press':{
+  title:'Leg press',word:'press',clip:'curl',alt:'Muscle body pressing a foot plate away on a leg press machine, with the thighs and glutes in red',aria:'Muscle body doing a seated leg press.',toes:8,view:{h:1.45,w:2.2,y:.62,z:0,turn:1.15},
+  free:{clip:[.95,.95],len:3,body:press,seat:{...STAND,pads:[[.36,.07,.42,.43,-.36,0],[.36,.72,.07,.56+.34*Math.cos(38*D)-.155*Math.sin(38*D),-.4-.34*Math.sin(38*D)-.155*Math.cos(38*D),-38*D,1]],frame:[[.07,.36,.07,.2,-.36,0],[.06,.06,1.75,.05,.12,0],[.5,.04,.06,.02,-.7,0],[.5,.04,.06,.02,.96,0],[.05,.66,.05,.35,-.72,0]]},
+   gear:{kind:'grip'},hand:()=>({at:[.27,.52,-.4],pole:[.5,-.3,-1],thumb:[0,.88,.48]}),
+   parts:[{rod:.012,both:1,at:()=>[[.16,.43,-.4],[.27,.49,-.4]]},{box:[.52,.035,.46],at:u=>{const b=press(u),[y,z]=sole(68,-.1,.06);return[b.foot[1]+y,b.foot[2]+z,-68*D]}},{rod:.024,at:u=>{const b=press(u),[y,z]=sole(68,-.12,.0);return[[0,b.foot[1]+y,b.foot[2]+z],[0,.08,b.foot[2]+z+.02]]}}]},
+  phases:[[.4,'Pressing','Push through your whole foot. Knees in line with your toes.'],[.48,'Out','Legs nearly straight. Don\'t lock your knees.'],[.9,'Returning','Bend slowly to about 90 degrees. Hips stay on the seat.'],[1.01,'Start','Back and hips flat on the pads, heels down.']],
+  roles:{primary:['quads','gluteus_maximus'],secondary:['adductor_magnus','rectus_femoris','hamstrings'],stabilizer:['calves']},
+  groups:{quads:['Outer and inner quads','Front of the thigh. They straighten the knee. In a 12-week MRI study, leg presses grew them about as much as knee extensions did.',['vastus_lateralis','vastus_medialis']],hamstrings:['Hamstrings','Back of the thigh. They help extend the hip. In a 12-week MRI study, they grew only a little from leg presses.',HAMS],calves:['Calves','Back of the lower leg. They keep the ankle steady as you push.',CALVES]},
+  hidden:'The deepest quad works too, but sits under the others. In a 12-week MRI study, leg presses grew the glutes and inner thigh, but hardly the centre quad.'},
+ 'leg-curl':{
+  title:'Leg curl',word:'curl',clip:'curl',alt:'Muscle body bending the knees on a seated leg curl machine, with the hamstrings in red',aria:'Muscle body doing a seated leg curl.',toes:4,view:{h:1.6,w:1.75,y:.72,z:.1,turn:1.25},
+  free:{clip:[.95,.95],len:3,body:curl,seat:{...STAND,pads:[[.36,.07,.36,.51,-.13,0],[.36,.62,.07,.64+.32*Math.cos(8*D)-.155*Math.sin(8*D),-.2-.32*Math.sin(8*D)-.155*Math.cos(8*D),-8*D,1]],frame:[[.07,.46,.07,.24,-.13,0],[.05,.6,.05,.32,-.42,0],[.06,.05,1.0,.04,-.08,0],[.5,.04,.06,.02,-.48,0],[.5,.04,.06,.02,.36,0],[.05,.8,.05,.42,.222,0,.3],[.36,.05,.05,.12,.2,0,.14]]},
+   gear:{kind:'grip'},hand:()=>({at:[.2,.86,.06],pole:[.5,-1,-.6],thumb:[-1,0,-.1]}),
+   parts:[{roll:[.045,.4],pad:1,at:u=>shin(u,.33,.088)},{roll:[.04,.34],pad:1,at:()=>[.752,.1]},{rod:.014,at:()=>[[-.17,.76,.1],[.3,.76,.1]]},{rod:.012,both:1,at:()=>[[.2,.77,.09],[.2,.86,.06]]},{rod:.018,at:u=>[[.27,.64,.222],[.27,...shin(u,.33,.088)]]},{rod:.014,at:u=>[[.3,.64,.222],[.24,.64,.222]]},{rod:.014,at:u=>{const p=shin(u,.33,.088);return[[.28,...p],[-.2,...p]]}}]},
+  phases:[[.4,'Curling','Pull your heels down and back under you.'],[.48,'Bent','Knees at about 90 degrees. Hips stay down.'],[.9,'Returning','Let the pad rise slowly. Don\'t let the weight drop.'],[1.01,'Start','Legs nearly straight. Knees in line with the machine\'s pivot.']],
+  roles:{primary:['hamstrings'],secondary:['sartorius','gracilis','calves'],stabilizer:['tibialis_anterior','grip']},
+  groups:{hamstrings:['Hamstrings','Back of the thigh. They bend the knee, which is the whole job here.',HAMS],calves:['Calves','Back of the lower leg. They cross the knee too, so they help bend it.',CALVES],grip:['Grip','Forearm muscles that hold the handles so your hips stay down.',GRIP]},
+  hidden:'In a 12-week MRI study, seated leg curls grew the hamstrings more than lying ones: about 14% against 9%. Use the seated machine if your gym has one.'},
+ 'hip-thrust':{
+  title:'Hip thrust',word:'hip thrust',clip:'curl',alt:'Muscle body lifting a barbell with the hips, upper back on a bench, with the glutes in red',aria:'Muscle body doing a barbell hip thrust.',toes:12,view:{h:1.3,w:2.2,y:.42,z:.05,turn:1.42,tilt:1.45},
+  free:{clip:[.95,.95],len:3,body:thrust,seat:{...STAND,pads:[[1.1,.09,.32,.34,-.37,0]],frame:[[.05,.3,.05,.15,-.37,0,.42],[.05,.3,.05,.15,-.37,0,-.42],[.05,.03,.36,.015,-.37,0,.42],[.05,.03,.36,.015,-.37,0,-.42]]},
+   gear:{kind:'none'},hand:u=>({at:[.3,...thrustBar(u)],pole:[1,-.4,-.3],thumb:[-1,0,0]}),parts:[{barbell:1,at:u=>thrustBar(u)}]},
+  phases:[[.4,'Driving up','Drive through your heels. Ribs down, knees in line with your toes.'],[.5,'Top','Squeeze your glutes. Shins upright, body flat, lower back not arched.'],[.9,'Lowering','Lower with control. Your upper back pivots on the bench.'],[1.01,'Bottom','Hips just above the floor. Brace before the next rep.']],
+  roles:{primary:['gluteus_maximus'],secondary:['hamstrings','quads','adductor_magnus'],stabilizer:['gluteus_medius','rectus_abdominis','external_oblique']},
+  groups:{hamstrings:['Hamstrings','Back of the thigh. They help extend the hip, but the glutes do most of the work. In a 9-week MRI study, hip thrusts hardly grew them.',HAMS],quads:['Quads','Front of the thigh. They keep the knee steady against the push. In a 9-week MRI study, squats grew them more.',QUADS]},
+  hidden:'The lower back works hard to hold your spine still, but sits under other muscles. In a 9-week MRI study of beginners, hip thrusts and squats grew the glutes about equally.'},
+ 'standing-calf':{
+  title:'Standing calf raise',word:'calf raise',clip:'curl',alt:'Muscle body rising onto the balls of the feet on a block, with the calves in red',aria:'Muscle body doing a standing calf raise on a machine.',toes:6,view:{h:2.25,w:1.5,y:.98,z:.2,turn:2.4},
+  free:{clip:[.95,.95],len:3,body:stand,seat:{...STAND,pads:[],frame:[[.5,.12,.22,.06,.25,0],[.06,1.5,.06,.75,.82,0,.24],[.06,1.5,.06,.75,.82,0,-.24],[.48,.05,.05,.9,.82,0],[.6,.04,.06,.02,.82,0],[.06,.04,.6,.02,.55,0,.24],[.06,.04,.6,.02,.55,0,-.24]]},
+   gear:{kind:'grip'},hand:(u,W)=>{const y=W('Arm')[1];return{at:[.24,y+.03,.42],pole:[.5,-1,-.2],thumb:[-1,0,0]}},
+   parts:[{box:[.1,.06,.2],pad:1,both:1,x:.15,at:(u,W)=>[W('Arm')[1]+.057,W('Arm')[2]-.01,0]},{rod:.02,both:1,at:(u,W)=>[[.15,W('Arm')[1]+.105,W('Arm')[2]-.08],[.24,1.42,.82]]},{rod:.014,both:1,at:(u,W)=>[[.24,W('Arm')[1]+.03,.42],[.21,mix(W('Arm')[1]+.105,1.42,.42),.44]]}]},
+  phases:[[.4,'Rising','Push through the balls of your feet. Heels as high as they go.'],[.52,'Top','Pause and squeeze your calves.'],[.9,'Lowering','Lower slowly until your heels are below the block.'],[1.01,'Stretch','Feel the stretch. Knees straight, not locked hard. No bouncing.']],
+  roles:{primary:['calves'],secondary:['soleus'],stabilizer:['fibularis_longus','quads','traps']},
+  groups:{calves:['Outer calves','The gastrocnemius, the two-headed muscle that shapes the calf. It crosses the knee, so it works best with straight legs.',CALVES],quads:['Quads','Front of the thigh. They keep your knees straight.',QUADS],traps:['Traps','Upper and middle back. They keep your shoulders steady under the pads.',TRAPS]},
+  hidden:'In a 12-week MRI study, standing raises grew the outer calves by about 9 to 12%. Seated raises grew them by less than 2%.'},
+ 'seated-calf':{
+  title:'Seated calf raise',word:'calf raise',clip:'curl',alt:'Muscle body raising the heels on a seated calf machine, with the deep calves in red',aria:'Muscle body doing a seated calf raise.',toes:6,view:{h:1.5,w:1.6,y:.7,z:.12,turn:2.0},
+  free:{clip:[.95,.95],len:3,body:sit,seat:{...STAND,pads:[[.36,.07,.36,.47,-.2,0]],frame:[[.07,.44,.07,.22,-.2,0],[.06,.05,1.1,.04,.22,0],[.5,.04,.06,.02,-.32,0],[.5,.04,.06,.02,.75,0],[.46,.13,.16,.075,.31,0],[.05,.42,.05,.22,.72,0]]},
+   gear:{kind:'grip'},hand:(u,W)=>{const k=W('Leg');return{at:[.2,k[1]+.2,k[2]-.03],pole:[.5,-1,-.6],thumb:[-1,0,-.1]}},
+   parts:[{box:[.46,.09,.14],pad:1,at:(u,W)=>[W('Leg')[1]+.108,W('Leg')[2]-.07,0]},{rod:.012,both:1,at:(u,W)=>{const k=W('Leg');return[[.2,k[1]+.14,k[2]-.06],[.2,k[1]+.2,k[2]-.03]]}},{rod:.02,at:(u,W)=>{const k=W('Leg');return[[0,k[1]+.12,k[2]-.05],[0,.42,.72]]}}]},
+  phases:[[.4,'Rising','Push through the balls of your feet. Heels as high as they go.'],[.52,'Top','Pause and squeeze.'],[.9,'Lowering','Lower slowly until your heels are below the plate.'],[1.01,'Stretch','Feel the stretch. Pads low on your thighs. No bouncing.']],
+  roles:{primary:['soleus'],secondary:['calves'],stabilizer:['fibularis_longus']},
+  groups:{calves:['Outer calves','The gastrocnemius. Bent knees leave it slack, so it helps less here. In a 12-week MRI study, it barely grew from seated raises.',CALVES]},
+  hidden:'The deep calf sits mostly under the outer calves, so you see it at the sides. In a 12-week MRI study, seated and standing raises grew it about equally.'},
+ 'cable-crunch':{
+  title:'Cable crunch',word:'crunch',clip:'shoulder-press',alt:'Muscle body kneeling and curling down with a cable rope beside the head, with the abs in red',aria:'Muscle body doing a kneeling cable crunch.',toes:0,view:{h:2.35,w:1.75,y:1.02,z:.2,turn:1.15},
+  free:{clip:[.95,.95],len:3,body:crunch,seat:{...STAND,pads:[[.6,.03,.9,.015,-.1,0]],frame:[[.05,2.1,.07,1.05,.88,0],[.05,.05,.4,2.08,.7,0],[.5,.03,.3,.015,.84,0]]},
+   gear:{kind:'rope',from:[0,2.02,.52],tie:.27},hand:()=>({chest:1,at:[.125,1.53,.13],pole:[.45,-1,.55],thumb:[-.1,.5,.85]})},
+  phases:[[.4,'Crunching','Curl your ribs towards your hips. Round your back, one part at a time.'],[.5,'Bottom','Elbows towards your thighs. Breathe out and squeeze.'],[.9,'Returning','Uncurl slowly. Keep your hips still.'],[1.01,'Top','Tall chest, hands by your head. Your arms only hold the rope.']],
+  roles:{primary:['rectus_abdominis'],secondary:['external_oblique'],stabilizer:['latissimus_dorsi','rectus_femoris','grip']},
+  groups:{grip:['Grip','Forearm muscles that hold the rope.',GRIP]},
+  hidden:'The inner obliques and the deep hip flexors work too, but sit under other muscles. We found no study of this exact exercise, so these roles come from studies of other weighted crunches.'}};
+export const SHORT={adductor_magnus:'Inner thigh',rectus_abdominis:'Abs',external_oblique:'Obliques',trapezius_middle:'Mid traps',flexor_digitorum_superficialis:'Grip',deltoid_anterior:'Front delts',trapezius_upper:'Upper traps',serratus_anterior:'Serratus',pectoralis_major_clavicular:'Upper chest',infraspinatus:'Rear cuff',brachioradialis:'Outer forearm',deltoid_lateral:'Side delts',deltoid_posterior:'Rear delts',latissimus_dorsi:'Lats',teres_major:'Teres major',teres_minor:'Teres minor',triceps_brachii_long_head:'Long triceps',gluteus_maximus:'Glutes',gluteus_medius:'Side glute',rectus_femoris:'Centre quad',sartorius:'Sartorius',gracilis:'Gracilis',tibialis_anterior:'Shin',fibularis_longus:'Outer shin',soleus:'Deep calf'};
