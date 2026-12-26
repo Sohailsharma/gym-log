@@ -1,6 +1,6 @@
 Reprise 3D test: third-party parts
 
-MODEL, SQUAT CLIP AND MUSCLE TEXT (model/)
+MODEL, CLIPS AND MUSCLE TEXT (model/)
 Adapted from Fitnit Anatomy by Caden Burleson (https://github.com/cadenburleson/fitnit-anatomy), CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/). The files are the originals; muscle text is shortened to the visible muscles. Colours, muscle fullness, arm pose and barbell are changed when the page runs.
 BodyParts3D, © The Database Center for Life Science licensed under CC Attribution 4.0 International.
 

@@ -1,5 +1,5 @@
-// Reprise in 3D: one body, one back squat. Bundled with esbuild into ../viewer.js (see ../README.md).
-import {WebGLRenderer,Scene,PerspectiveCamera,Color,Vector2,Vector3,Vector4,Quaternion,Matrix4,Group,Mesh,CylinderGeometry,PlaneGeometry,MeshStandardMaterial,MeshBasicMaterial,ShaderMaterial,DirectionalLight,HemisphereLight,PMREMGenerator,NeutralToneMapping,AnimationMixer,WebGLRenderTarget,NoColorSpace} from 'three';
+// Reprise in 3D: one body, one block per exercise. Bundled with esbuild into ../viewer.js (see ../README.md).
+import {WebGLRenderer,Scene,PerspectiveCamera,Color,Vector2,Vector3,Vector4,Quaternion,Matrix4,Group,Mesh,BoxGeometry,CylinderGeometry,PlaneGeometry,MeshStandardMaterial,MeshBasicMaterial,ShaderMaterial,DirectionalLight,HemisphereLight,PMREMGenerator,NeutralToneMapping,AnimationMixer,WebGLRenderTarget,NoColorSpace} from 'three';
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
 import {OrbitControls} from 'three/addons/controls/OrbitControls.js';
 import {MeshoptDecoder} from 'three/addons/libs/meshopt_decoder.module.js';
@@ -40,7 +40,7 @@ function setup(){
  L(0xfff4ea,2.4,-2.2,4,3);L(0xffffff,.7,3,1.5,2);L(0xffffff,.9,1,2.5,-3);scene.add(rig,new HemisphereLight(0xffffff,0xd9cfc4,.6));
  shadow=new Mesh(new PlaneGeometry(1.5,1.3),new ShaderMaterial({transparent:true,depthWrite:false,vertexShader:'varying vec2 u;void main(){u=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',fragmentShader:'varying vec2 u;void main(){float a=smoothstep(1.,0.,length(u-.5)*2.);gl_FragColor=vec4(.2,.1,.08,a*a*.3);}'}));
  shadow.rotation.x=-Math.PI/2;shadow.position.y=.002;scene.add(shadow);
- controls=new OrbitControls(camera,canvas);controls.enablePan=false;controls.enableDamping=true;controls.dampingFactor=.12;controls.target.set(0,EX.view.y,.03);controls.maxPolarAngle=1.62;controls.minPolarAngle=.5;controls.addEventListener('change',()=>dirty=true);
+ controls=new OrbitControls(camera,canvas);controls.enablePan=false;controls.enableDamping=true;controls.dampingFactor=.12;controls.target.set(0,EX.view.y,EX.view.z??.03);controls.maxPolarAngle=1.62;controls.minPolarAngle=.5;controls.addEventListener('change',()=>dirty=true);
  canvas.addEventListener('webglcontextlost',e=>{e.preventDefault();fail(new Error('the browser stopped the 3D view'))});
 }
 
@@ -96,8 +96,8 @@ const mid=n=>{const a=wp(B['Left'+n],V());return a.set(0,(a.y+wp(B['Right'+n],V(
 function moveHips(d){B.Hips.position.copy(B.Hips.parent.worldToLocal(wp(B.Hips,V()).add(d)));B.Hips.updateMatrixWorld(true)}
 function turnFeet(){if(EX.toes==null)return;for(const s of ['Left','Right']){const f=B[s+'Foot'],a=wp(f,V()),t=wp(B[s+'ToeBase'],V()),now=Math.atan2(t.x-a.x,t.z-a.z),want=(s==='Left'?1:-1)*EX.toes*Math.PI/180;setWorldQ(f,Q().setFromAxisAngle(new Vector3(0,1,0),want-now).multiply(f.getWorldQuaternion(Q())))}}
 // Put the hips where the knee has angle k (degrees), keeping the ankles where they are.
-function bendLegs(old){for(const s of ['Left','Right']){const [l1,l2,A,q]=old[s],sg=s==='Left'?1:-1,H=wp(B[s+'UpLeg'],V()),u=A.clone().sub(H),d=Math.min(u.length(),(l1+l2)*.9995);u.normalize();
-  const pole=new Vector3(sg*HG.knees,0,1);pole.addScaledVector(u,-pole.dot(u)).normalize();const x=(l1*l1-l2*l2+d*d)/(2*d),K=H.clone().addScaledVector(u,x).addScaledVector(pole,Math.sqrt(Math.max(0,l1*l1-x*x)));
+function bendLegs(old,knees=HG.knees){for(const s of ['Left','Right']){const [l1,l2,A,q]=old[s],sg=s==='Left'?1:-1,H=wp(B[s+'UpLeg'],V()),u=A.clone().sub(H),d=Math.min(u.length(),(l1+l2)*.9995);u.normalize();
+  const pole=new Vector3(sg*knees,0,1);pole.addScaledVector(u,-pole.dot(u)).normalize();const x=(l1*l1-l2*l2+d*d)/(2*d),K=H.clone().addScaledVector(u,x).addScaledVector(pole,Math.sqrt(Math.max(0,l1*l1-x*x)));
   swing(B[s+'UpLeg'],wp(B[s+'Leg'],V()).sub(H),K.clone().sub(H));const k1=wp(B[s+'Leg'],V());swing(B[s+'Leg'],wp(B[s+'Foot'],V()).sub(k1),A.clone().sub(k1));setWorldQ(B[s+'Foot'],q)}}
 function legsNow(){const o={};for(const s of ['Left','Right']){const H=wp(B[s+'UpLeg'],V()),K=wp(B[s+'Leg'],V()),A=wp(B[s+'Foot'],V());o[s]=[H.distanceTo(K),K.distanceTo(A),A,B[s+'Foot'].getWorldQuaternion(Q())]}return o}
 const reach=(l1,l2,k)=>Math.sqrt(l1*l1+l2*l2-2*l1*l2*Math.cos(k*Math.PI/180));
@@ -124,6 +124,42 @@ function hinge(u){restore();const {h,T,phi,A,dx,l1,l2,shin}=stand,y=barY(u),z=ba
  setWorldQ(B.Hips,Q().setFromAxisAngle(X,lean).multiply(B.Hips.getWorldQuaternion(Q())));const c=mid('UpLeg');moveHips(new Vector3(0,hy-c.y,hz-c.z));bendLegs(old);
  for(const [n,k] of [['Neck',.3],['Head',.12]])setWorldQ(B[n],Q().setFromAxisAngle(X,-lean*k).multiply(B[n].getWorldQuaternion(Q())))}
 const lifted=f=>{const [a,b,c]=EX.phases;return f<a[0]?ease(f/a[0]):f<b[0]?1:f<c[0]?1-ease((f-b[0])/(c[0]-b[0])):0};
+// ---- dumbbell lifts. The clip gives the body and the shoulder blades; `arm(u)` in exercises.js says where the left upper arm, forearm and dumbbell
+// handle point at each share of the lift, and the right side mirrors it. The arm bones' twist is spread along the arm so the skin does not wring.
+const FR=EX.free,dbs={},backs=[];let shoulders,handle;
+const box=(w,h,d,m,x,y,z,rx=0)=>{const b=new Mesh(new BoxGeometry(w,h,d),m);b.position.set(x,y,z);b.rotation.x=rx;bar.add(b);return b};
+function dumbbell(){const g=new Group(),steel=new MeshStandardMaterial({color:0xb9bcc0,metalness:.9,roughness:.32}),dark=new MeshStandardMaterial({color:0x2a2b30,roughness:.55}),cy=(r,l,x,m)=>{const c=new Mesh(new CylinderGeometry(r,r,l,32),m);c.rotation.z=Math.PI/2;c.position.x=x;g.add(c)};
+ cy(.014,.15,0,steel);for(const s of [-1,1]){cy(.05,.012,s*.071,steel);cy(.066,.075,s*.114,dark);cy(.045,.012,s*.156,steel)}return g}
+function buildFree(){
+ bar=new Group();scene.add(bar);for(const s of ['Left','Right'])bar.add(dbs[s]=dumbbell());
+ const at=f=>{clipPose(clipLen*f);root.updateMatrixWorld(true)};
+ // The handle's direction inside the hand, read from the closed grip the squat uses.
+ at(FR.clip[0]);const keep=Object.values(B).map(b=>b.quaternion.clone());armsPose();setGrip();handle={};
+ for(const s of ['Left','Right']){const g=grip[s],i=g.q.clone().invert(),y=new Vector3(0,1,0),a=new Vector3(s==='Left'?-1:1,0,0).applyQuaternion(i);a.addScaledVector(y,-a.dot(y)).normalize();handle[s]={thumb:a,off:g.off.clone().applyQuaternion(i)}}
+ Object.values(B).forEach((b,i)=>{if(!/Finger|Thumb/.test(b.name))b.quaternion.copy(keep[i])});
+ const fingers=Object.values(B).filter(b=>/Finger|Thumb/.test(b.name)).map(b=>[b,b.quaternion.clone()]);
+ shoulders=FR.clip.map(f=>{at(f);return['Left','Right'].map(s=>B[s+'Shoulder'].quaternion.clone())});at(FR.clip[0]);for(const [b,q] of fingers)b.quaternion.copy(q);
+ seat();root.updateMatrixWorld(true);rest=Object.values(B).map(b=>[b,b.quaternion.clone(),b.position.clone()]);clipLen=FR.len}
+// Sit or lie the body down on a bench. `hip` is the hip joint, `foot` the ankle.
+function seat(){const S=FR.seat;if(!S)return;const old=legsNow();setWorldQ(B.Hips,Q().setFromAxisAngle(X,S.tip).multiply(B.Hips.getWorldQuaternion(Q())));const c=mid('UpLeg');moveHips(new Vector3(0,S.hip[0]-c.y,S.hip[1]-c.z));
+ for(const s of ['Left','Right']){const sg=s==='Left'?1:-1,q=Q().setFromAxisAngle(new Vector3(0,1,0),0);old[s][2]=new Vector3(sg*S.foot[0],old[s][2].y,S.foot[1]);old[s][3]=q.multiply(old[s][3])}bendLegs(old,S.knees);turnFeet();if(S.tip===0&&S.pads.length)shadow.scale.y=1.25;
+ const pad=new MeshStandardMaterial({color:0x34303a,roughness:.7}),leg=new MeshStandardMaterial({color:0x8d8f94,metalness:.7,roughness:.4});
+ for(const [w,h,d,y,z,rx,back] of S.pads){const m=back?pad.clone():pad;if(back)backs.push(m);box(w,h,d,m,0,y,z,rx)}
+ for(const [w,h,d,y,z,rx] of S.frame)box(w,h,d,leg,0,y,z,rx)}
+const dir=a=>new Vector3(...a).normalize(),flip=v=>v.set(-v.x,v.y,v.z);
+function free(u){restore();['Left','Right'].forEach((s,i)=>{B[s+'Shoulder'].quaternion.copy(shoulders[0][i]).slerp(shoulders[1][i],u);B[s+'Shoulder'].updateMatrixWorld(true);
+  const p=FR.arm(u),sg=s==='Left'?1:-1,U=dir(p.upper),F=dir(p.fore),T=dir(p.thumb);if(sg<0)[U,F,T].forEach(flip);
+  // The elbow folds towards the bone's -Z.
+  const z=F.clone().addScaledVector(U,-F.dot(U)).normalize().negate(),x=U.clone().cross(z),arm=B[s+'Arm'],fore=B[s+'ForeArm'];
+  setWorldQ(arm,Q().setFromRotationMatrix(new Matrix4().makeBasis(x,U,z)));const lq=arm.quaternion,tw=wrap(2*Math.atan2(lq.y,lq.w)),rollY=(n,a)=>B[s+n].quaternion.setFromAxisAngle(new Vector3(0,1,0),a);
+  ['','1','2','3'].forEach((n,k)=>rollY('ArmRoll'+n,-tw*(1-k/4)));
+  fore.quaternion.setFromAxisAngle(X,-Math.acos(Math.min(1,Math.max(-1,U.dot(F)))));
+  // How far the wrist has to turn for the handle to point along T.
+  const h=handle[s],t=T.clone().addScaledVector(F,-T.dot(F)).normalize(),l=t.applyQuaternion(fore.getWorldQuaternion(Q()).invert()),want=wrap(Math.atan2(l.x,l.z)-Math.atan2(h.thumb.x,h.thumb.z));
+  rollY('ForeArmRoll',want);for(let k=1;k<6;k++)rollY('ForeArmRoll'+k,want*k/6);B[s+'Hand'].quaternion.identity();fore.updateMatrixWorld(true);dbs[s].userData.turn=want*57.3;
+  const hq=B[s+'Hand'].getWorldQuaternion(Q());dbs[s].position.copy(h.off).applyQuaternion(hq).add(wp(B[s+'Hand'],V()));dbs[s].quaternion.setFromUnitVectors(X,h.thumb.clone().applyQuaternion(hq))})}
+const wrap=a=>Math.atan2(Math.sin(a),Math.cos(a));
+
 function holdBar(){let p;
  if(HG){const u=lifted(time/clipLen);p=new Vector3(0,barY(u),barZ(u))}else{armsPose();balance();p=barLocal.clone().applyMatrix4(B.Spine2.matrixWorld);p.x=0}
  bar.position.copy(p);for(const s of ['Left','Right'])arm(s,p)}
@@ -160,13 +196,13 @@ function legs(){const [lo,hi,up]=range,k=(hipY()-lo)/(hi-lo),dy=EX.low.y+(up-EX.
   const pole=K0.clone().sub(H0);pole.addScaledVector(u,-pole.dot(u)).normalize();
   const x=(l1*l1-l2*l2+d*d)/(2*d),K=H.clone().addScaledVector(u,x).addScaledVector(pole,Math.sqrt(Math.max(0,l1*l1-x*x)));
   swing(B[s+'UpLeg'],wp(B[s+'Leg'],V()).sub(H),K.clone().sub(H));const k1=wp(B[s+'Leg'],V());swing(B[s+'Leg'],wp(B[s+'Foot'],V()).sub(k1),A.clone().sub(k1));setWorldQ(B[s+'Foot'],q)}}
-function pose(){const f=time/clipLen;if(HG)hinge(lifted(f));else{clipPose(Math.min(time,clipLen-.0001));root.updateMatrixWorld(true);turnFeet();legs()}holdBar();
+function pose(){const f=time/clipLen;if(FR)free(lifted(f));else if(HG)hinge(lifted(f));else{clipPose(Math.min(time,clipLen-.0001));root.updateMatrixWorld(true);turnFeet();legs()}if(!FR)holdBar();
  const p=PHASES.find(p=>f<p[0]);if($('#phase').textContent!==p[1]){$('#phase').textContent=p[1];$('#cue').textContent=p[2]}
  $('#scrub').value=Math.round(f*1000);$('#scrub').setAttribute('aria-valuetext',p[1]);dirty=true}
 
 function dist(){const a=camera.aspect,h=EX.view.h,w=EX.view.w,t=Math.tan(camera.fov*Math.PI/360)*2;return Math.max(h/t,w/(t*a))}
-function look(az){const d=dist(),pol=1.44;controls.minDistance=d*.3;controls.maxDistance=d*1.5;camera.position.set(Math.sin(az)*Math.sin(pol)*d,Math.cos(pol)*d,Math.cos(az)*Math.sin(pol)*d).add(controls.target);controls.update();dirty=true}
-function resize(first){const w=stage.clientWidth,h=stage.clientHeight;if(!w||!h)return;const old=camera.aspect;camera.aspect=w/h;camera.updateProjectionMatrix();renderer.setSize(w,h,false);if(first===true)look(.56);else if(Math.abs(old-camera.aspect)>.01){const d=dist();controls.minDistance=d*.3;controls.maxDistance=d*1.5;camera.position.sub(controls.target).setLength(d).add(controls.target)}dirty=true}
+function look(az){const d=dist(),pol=EX.view.tilt??1.44;controls.minDistance=d*.3;controls.maxDistance=d*1.5;camera.position.set(Math.sin(az)*Math.sin(pol)*d,Math.cos(pol)*d,Math.cos(az)*Math.sin(pol)*d).add(controls.target);controls.update();dirty=true}
+function resize(first){const w=stage.clientWidth,h=stage.clientHeight;if(!w||!h)return;const old=camera.aspect;camera.aspect=w/h;camera.updateProjectionMatrix();renderer.setSize(w,h,false);if(first===true)look(EX.view.turn??.56);else if(Math.abs(old-camera.aspect)>.01){const d=dist();controls.minDistance=d*.3;controls.maxDistance=d*1.5;camera.position.sub(controls.target).setLength(d).add(controls.target)}dirty=true}
 
 function pickAt(x,y){const r=canvas.getBoundingClientRect(),t=new WebGLRenderTarget(1,1),px=new Uint8Array(4),env=scene.environment,keep=[];
  root.traverse(n=>{if(n.isMesh){keep.push([n,n.material]);n.material=n.userData.pick}});shadow.visible=bar.visible=false;scene.environment=null;const tm=renderer.toneMapping;renderer.toneMapping=0;
@@ -193,7 +229,9 @@ function wire(){
 
 // ---- drawing only when something changed, and a smoothness reading
 // From the side the plates would hide the body, so they fade.
-function seeThrough(){const k=Math.min(1,Math.max(0,(Math.abs(Math.sin(controls.getAzimuthalAngle()))-.72)/.2)),o=1-.94*k;for(const m of plates){m.opacity=o;if(m.transparent!==k>0){m.transparent=k>0;m.depthWrite=!m.transparent;m.needsUpdate=true}}}
+function seeThrough(){const k=Math.min(1,Math.max(0,(Math.abs(Math.sin(controls.getAzimuthalAngle()))-.72)/.2)),o=1-.94*k;for(const m of plates){m.opacity=o;if(m.transparent!==k>0){m.transparent=k>0;m.depthWrite=!m.transparent;m.needsUpdate=true}}
+ // A backrest hides the back from behind, so it fades there.
+ const b=Math.min(1,Math.max(0,(-Math.cos(controls.getAzimuthalAngle())-.1)/.3));for(const m of backs){m.opacity=1-.88*b;if(m.transparent!==b>0){m.transparent=b>0;m.depthWrite=!m.transparent;m.needsUpdate=true}}}
 let last=0,fr=[],low=0,loadS=0,worst=0,shown='';
 function report(){const f=Math.round(1000*fr.length/fr.reduce((a,b)=>a+b)),sl=Math.round(Math.max(...fr));fr=[];
  if(f<40&&++low>=2&&renderer.getPixelRatio()>1){renderer.setPixelRatio(Math.max(1,renderer.getPixelRatio()-.5));resize();low=0}
@@ -208,7 +246,7 @@ async function start(){
   DATA=await names;lists();setup();const L=new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
   const [b,c]=await Promise.all([L.loadAsync('model/body.glb'),L.loadAsync(`model/${EXID}.glb`)]);
   root=b.scene;scene.add(root);mixer=new AnimationMixer(root);mixer.clipAction(c.animations[0]).play();clipLen=c.animations[0].duration;
-  adopt();buildBar();if(HG)readyHinge();else findRange();wire();resize(true);paint();pose();setPlay(playing);
+  adopt();if(FR)buildFree();else buildBar();if(FR);else if(HG)readyHinge();else findRange();wire();resize(true);paint();pose();setPlay(playing);
   renderer.render(scene,camera);loadS=(performance.now()-t0)/1000;$('#status').textContent='';document.body.classList.add('ready');$('#ran').textContent=`Ready in ${loadS.toFixed(1)} s. Press Play to measure smoothness.`;
   requestAnimationFrame(t=>{last=t;tick(t)});
   // Save the other exercises too, so they open without signal.
@@ -220,5 +258,5 @@ const stop=()=>{if(renderer&&!dead){dead=true;scene.traverse(n=>{n.geometry&&n.g
 addEventListener('pagehide',stop);
 addEventListener('keydown',e=>{if(e.key==='Escape'&&self!==top)parent.postMessage('form3d-close',location.origin)});
 addEventListener('pageshow',e=>{if(e.persisted)location.reload()});
-window.FORM3D={get state(){return{time,playing,mode,picked,calls:renderer.info.render.calls,tris:renderer.info.render.triangles}},at(t){setPlay(false);time=t*clipLen;pose()},look,B,wp:k=>wp(B[k],V()).toArray(),bar:()=>bar.position.toArray(),pickAt,stop};
+window.FORM3D={get state(){return{time,playing,mode,picked,calls:renderer.info.render.calls,tris:renderer.info.render.triangles}},at(t){setPlay(false);time=t*clipLen;pose()},look,B,wp:k=>wp(B[k],V()).toArray(),bar:()=>(dbs.Left||bar).position.toArray(),turn:()=>dbs.Left?.userData.turn,pickAt,stop};
 start();
