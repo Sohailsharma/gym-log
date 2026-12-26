@@ -1,6 +1,6 @@
 # Reprise in 3D
 
-One muscle body doing lifts: `?ex=squat`, `deadlift`, `curl`, `shoulder-press` or `flat-press`. Each exercise is a block in `src/exercises.js`, a clip in `model/` and a still picture. Reprise opens this page in a full-screen panel from the exercise (`IN3D` and `open3d` in `../js/ui.js`), and it also works on its own.
+One muscle body doing lifts: `?ex=squat`, `deadlift`, `curl`, `shoulder-press`, `flat-press`, `incline-press`, `lateral-raise`, `hammer-curl`, `incline-curl` or `rdl`. Each exercise is a block in `src/exercises.js`, a clip in `model/` (shared where `clip` names another lift) and a still picture. Reprise opens this page in a full-screen panel from the exercise (`IN3D` and `open3d` in `../js/ui.js`), and it also works on its own.
 
 The squat plays its clip. The deadlift is worked out from knee and shin angles in its `hinge` block (after Escamilla et al. 2000, adjusted to this body's proportions); its clip only gives the standing pose and the timing. The dumbbell lifts use a `free` block: arm directions from bottom to top, plus the bench.
 
